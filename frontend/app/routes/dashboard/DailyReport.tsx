@@ -38,6 +38,87 @@ const EMPTY_SESSION: SessionRevenue = {
   note: "",
 };
 
+// Ô "Tổng | Trưa/Tối" dùng chung cho tab Báo cáo theo ngày.
+// Mọi hàng trong cùng một cột dùng chung bề rộng cố định → các vạch chia và
+// các con số thẳng hàng với nhau (kể cả khi chụp ảnh bằng html2canvas).
+const SPLIT_WIDTHS = {
+  day: { total: 150, label: 56, value: 132 },
+  month: { total: 175, label: 56, value: 142 },
+} as const;
+const UNIT_WIDTH = 20;
+
+type SplitTheme = {
+  border: string;
+  borderClass: string;
+  cellBg: string;
+  totalBg: string;
+  totalText: string;
+  labelText: string;
+  valueText: string;
+};
+
+function SplitRevenueCell({
+  total,
+  lunch,
+  dinner,
+  theme,
+  size,
+  unit = true,
+}: {
+  total: string;
+  lunch: string;
+  dinner: string;
+  theme: SplitTheme;
+  size: keyof typeof SPLIT_WIDTHS;
+  unit?: boolean;
+}) {
+  const w = SPLIT_WIDTHS[size];
+  const sub = [
+    { label: "Trưa", value: lunch },
+    { label: "Tối", value: dinner },
+  ];
+  return (
+    <TableCell className={`border ${theme.borderClass} p-0 align-middle ${theme.cellBg}`}>
+      <div className="flex items-stretch w-full h-full">
+        <div
+          className={`flex-1 flex items-center ${unit ? "justify-end" : "justify-center"} px-3 py-2 text-[15px] sm:text-[17px] font-black whitespace-nowrap tabular-nums ${theme.totalBg} ${theme.totalText}`}
+          style={{ minWidth: w.total, borderRight: `1px solid ${theme.border}` }}
+        >
+          <span>{total}</span>
+          {unit && (
+            <span className="shrink-0 text-right" style={{ width: UNIT_WIDTH }}>₫</span>
+          )}
+        </div>
+        <div className="flex flex-col shrink-0" style={{ width: w.label + w.value }}>
+          {sub.map((item, i) => (
+            <div
+              key={item.label}
+              className={`flex flex-1 items-stretch text-[13px] sm:text-[14px] font-semibold ${theme.labelText}`}
+              style={i === 0 ? { borderBottom: `1px solid ${theme.border}80` } : undefined}
+            >
+              <span
+                className="shrink-0 flex items-center pl-2 py-1.5"
+                style={{ width: w.label, borderRight: `1px solid ${theme.border}` }}
+              >
+                {item.label}
+              </span>
+              <span
+                className={`shrink-0 flex items-center justify-end pr-2 whitespace-nowrap tabular-nums ${theme.valueText}`}
+                style={{ width: w.value }}
+              >
+                <span className="flex-1 text-right">{item.value}</span>
+                {unit && (
+                  <span className="shrink-0 text-right" style={{ width: UNIT_WIDTH }}>đ</span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </TableCell>
+  );
+}
+
 export interface DailyRevenue {
   _id?: string;
   reportId: string;
@@ -1414,6 +1495,16 @@ const DailyReport = () => {
             }
           }
 
+          // html2canvas không hỗ trợ font-variant-numeric (tabular-nums): nó lấy vị trí
+          // của cả cụm số từ DOM nhưng vẽ chữ số theo độ rộng tự nhiên → đuôi số bị
+          // "thụt ra thụt vô". Khi letter-spacing khác 0, html2canvas tách từng ký tự
+          // và đặt mỗi ký tự đúng vị trí trình duyệt đã dàn (theo tabular-nums) → thẳng hàng.
+          clonedElement
+            .querySelectorAll<HTMLElement>(".tabular-nums, .tabular-nums *")
+            .forEach((el) => {
+              el.style.setProperty("letter-spacing", "0.01px", "important");
+            });
+
           const screenshotStyle = clonedDoc.createElement("style");
 
           screenshotStyle.textContent = `
@@ -2617,41 +2708,22 @@ const DailyReport = () => {
                         </div>
                       </TableCell>
                       {dailyReportData.dates.map(dateStr => (
-                        <TableCell key={dateStr} className="border border-[#C7DCEC] p-0 align-middle text-[#10284A]">
-                          <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                            <div className="flex-1 flex items-center justify-center py-2 px-2 text-[16px] sm:text-[18px] font-black bg-blue-100/30 min-w-[90px]">
-                              {dailyReportData.guestRows.formatter(dailyReportData.guestRows.values[dateStr]?.total || 0)}
-                            </div>
-                            <div className="flex flex-col w-[140px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                                <span className="w-[80px] shrink-0 text-[#10284A] text-right pr-3 whitespace-nowrap">{dailyReportData.guestRows.formatter(dailyReportData.guestRows.values[dateStr]?.lunch || 0)}</span>
-                              </div>
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                                <span className="w-[80px] shrink-0 text-[#10284A] text-right pr-3 whitespace-nowrap">{dailyReportData.guestRows.formatter(dailyReportData.guestRows.values[dateStr]?.dinner || 0)}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
+                        <SplitRevenueCell
+                          key={dateStr}
+                          size="day" unit={false}
+                          theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "", totalBg: "bg-blue-100/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#10284A]" }}
+                          total={dailyReportData.guestRows.formatter(dailyReportData.guestRows.values[dateStr]?.total || 0)}
+                          lunch={dailyReportData.guestRows.formatter(dailyReportData.guestRows.values[dateStr]?.lunch || 0)}
+                          dinner={dailyReportData.guestRows.formatter(dailyReportData.guestRows.values[dateStr]?.dinner || 0)}
+                        />
                       ))}
-                      <TableCell className="border border-[#C7DCEC] p-0 align-middle bg-[#E8F5E9] text-[#10284A]">
-                        <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                          <div className="flex-1 flex items-center justify-center py-2 px-2 text-[16px] sm:text-[18px] font-black text-[#168653] bg-green-200/30 min-w-[100px]">
-                            {dailyReportData.guestRows.formatter(dailyReportData.guestRows.monthTotal.total)}
-                          </div>
-                          <div className="flex flex-col w-[150px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                              <span className="w-[90px] shrink-0 text-[#168653] text-right pr-3 whitespace-nowrap">{dailyReportData.guestRows.formatter(dailyReportData.guestRows.monthTotal.lunch)}</span>
-                            </div>
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                              <span className="w-[90px] shrink-0 text-[#168653] text-right pr-3 whitespace-nowrap">{dailyReportData.guestRows.formatter(dailyReportData.guestRows.monthTotal.dinner)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <SplitRevenueCell
+                        size="month" unit={false}
+                        theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "bg-[#E8F5E9]", totalBg: "bg-green-200/30", totalText: "text-[#168653]", labelText: "text-slate-600", valueText: "text-[#168653]" }}
+                        total={dailyReportData.guestRows.formatter(dailyReportData.guestRows.monthTotal.total)}
+                        lunch={dailyReportData.guestRows.formatter(dailyReportData.guestRows.monthTotal.lunch)}
+                        dinner={dailyReportData.guestRows.formatter(dailyReportData.guestRows.monthTotal.dinner)}
+                      />
                     </TableRow>
 
                     {/* Chi tiêu bình quân */}
@@ -2681,53 +2753,22 @@ const DailyReport = () => {
                         </div>
                       </TableCell>
                       {dailyReportData.dates.map(dateStr => (
-                        <TableCell key={dateStr} className="border border-[#C7DCEC] p-0 align-middle text-[#10284A]">
-                          <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                            <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-blue-100/30 min-w-[110px] whitespace-nowrap">
-                              {dailyReportData.foodRows.formatter(dailyReportData.foodRows.values[dateStr]?.total || 0)}
-                            </div>
-                            <div className="flex flex-col w-[160px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                                <span className="w-[100px] shrink-0 text-[#10284A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.foodRows.values[dateStr]?.lunch || 0)}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                                <span className="w-[100px] shrink-0 text-[#10284A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.foodRows.values[dateStr]?.dinner || 0)}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
+                        <SplitRevenueCell
+                          key={dateStr}
+                          size="day"
+                          theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "", totalBg: "bg-blue-100/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#10284A]" }}
+                          total={formatCurrencyNoUnit(dailyReportData.foodRows.values[dateStr]?.total) || "0"}
+                          lunch={formatCurrencyNoUnit(dailyReportData.foodRows.values[dateStr]?.lunch) || "0"}
+                          dinner={formatCurrencyNoUnit(dailyReportData.foodRows.values[dateStr]?.dinner) || "0"}
+                        />
                       ))}
-                      <TableCell className="border border-[#C7DCEC] p-0 align-middle bg-[#E8F5E9] text-[#10284A]">
-                        <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                          <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-green-200/30 min-w-[120px] whitespace-nowrap">
-                            {dailyReportData.foodRows.formatter(dailyReportData.foodRows.monthTotal.total)}
-                          </div>
-                          <div className="flex flex-col w-[170px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                              <span className="w-[110px] shrink-0 text-[#168653] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.foodRows.monthTotal.lunch)}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                              <span className="w-[110px] shrink-0 text-[#168653] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.foodRows.monthTotal.dinner)}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <SplitRevenueCell
+                        size="month"
+                        theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "bg-[#E8F5E9]", totalBg: "bg-green-200/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#168653]" }}
+                        total={formatCurrencyNoUnit(dailyReportData.foodRows.monthTotal.total) || "0"}
+                        lunch={formatCurrencyNoUnit(dailyReportData.foodRows.monthTotal.lunch) || "0"}
+                        dinner={formatCurrencyNoUnit(dailyReportData.foodRows.monthTotal.dinner) || "0"}
+                      />
                     </TableRow>
 
                     {/* Doanh thu nước uống */}
@@ -2739,53 +2780,22 @@ const DailyReport = () => {
                         </div>
                       </TableCell>
                       {dailyReportData.dates.map(dateStr => (
-                        <TableCell key={dateStr} className="border border-[#C7DCEC] p-0 align-middle text-[#10284A]">
-                          <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                            <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-blue-100/30 min-w-[110px] whitespace-nowrap">
-                              {dailyReportData.drinkRows.formatter(dailyReportData.drinkRows.values[dateStr]?.total || 0)}
-                            </div>
-                            <div className="flex flex-col w-[160px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                                <span className="w-[100px] shrink-0 text-[#10284A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.drinkRows.values[dateStr]?.lunch || 0)}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                                <span className="w-[100px] shrink-0 text-[#10284A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.drinkRows.values[dateStr]?.dinner || 0)}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
+                        <SplitRevenueCell
+                          key={dateStr}
+                          size="day"
+                          theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "", totalBg: "bg-blue-100/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#10284A]" }}
+                          total={formatCurrencyNoUnit(dailyReportData.drinkRows.values[dateStr]?.total) || "0"}
+                          lunch={formatCurrencyNoUnit(dailyReportData.drinkRows.values[dateStr]?.lunch) || "0"}
+                          dinner={formatCurrencyNoUnit(dailyReportData.drinkRows.values[dateStr]?.dinner) || "0"}
+                        />
                       ))}
-                      <TableCell className="border border-[#C7DCEC] p-0 align-middle bg-[#E8F5E9] text-[#10284A]">
-                        <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                          <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-green-200/30 min-w-[120px] whitespace-nowrap">
-                            {dailyReportData.drinkRows.formatter(dailyReportData.drinkRows.monthTotal.total)}
-                          </div>
-                          <div className="flex flex-col w-[170px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                              <span className="w-[110px] shrink-0 text-[#168653] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.drinkRows.monthTotal.lunch)}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                              <span className="w-[110px] shrink-0 text-[#168653] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.drinkRows.monthTotal.dinner)}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <SplitRevenueCell
+                        size="month"
+                        theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "bg-[#E8F5E9]", totalBg: "bg-green-200/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#168653]" }}
+                        total={formatCurrencyNoUnit(dailyReportData.drinkRows.monthTotal.total) || "0"}
+                        lunch={formatCurrencyNoUnit(dailyReportData.drinkRows.monthTotal.lunch) || "0"}
+                        dinner={formatCurrencyNoUnit(dailyReportData.drinkRows.monthTotal.dinner) || "0"}
+                      />
                     </TableRow>
 
                     {/* Doanh thu khác */}
@@ -2797,53 +2807,22 @@ const DailyReport = () => {
                         </div>
                       </TableCell>
                       {dailyReportData.dates.map(dateStr => (
-                        <TableCell key={dateStr} className="border border-[#C7DCEC] p-0 align-middle text-[#10284A]">
-                          <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                            <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-blue-100/30 min-w-[110px] whitespace-nowrap">
-                              {dailyReportData.otherRows.formatter(dailyReportData.otherRows.values[dateStr]?.total || 0)}
-                            </div>
-                            <div className="flex flex-col w-[160px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                                <span className="w-[100px] shrink-0 text-[#10284A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.otherRows.values[dateStr]?.lunch || 0)}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                                <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                                <span className="w-[100px] shrink-0 text-[#10284A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.otherRows.values[dateStr]?.dinner || 0)}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
+                        <SplitRevenueCell
+                          key={dateStr}
+                          size="day"
+                          theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "", totalBg: "bg-blue-100/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#10284A]" }}
+                          total={formatCurrencyNoUnit(dailyReportData.otherRows.values[dateStr]?.total) || "0"}
+                          lunch={formatCurrencyNoUnit(dailyReportData.otherRows.values[dateStr]?.lunch) || "0"}
+                          dinner={formatCurrencyNoUnit(dailyReportData.otherRows.values[dateStr]?.dinner) || "0"}
+                        />
                       ))}
-                      <TableCell className="border border-[#C7DCEC] p-0 align-middle bg-[#E8F5E9] text-[#10284A]">
-                        <div className="flex h-full w-full divide-x divide-[#C7DCEC]">
-                          <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-green-200/30 min-w-[120px] whitespace-nowrap">
-                            {dailyReportData.otherRows.formatter(dailyReportData.otherRows.monthTotal.total)}
-                          </div>
-                          <div className="flex flex-col w-[170px] shrink-0 justify-center divide-y divide-[#C7DCEC]/50">
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Trưa</span>
-                              <span className="w-[110px] shrink-0 text-[#168653] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.otherRows.monthTotal.lunch)}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-slate-600">
-                              <span className="w-[60px] shrink-0 border-r border-[#C7DCEC] pl-2 flex items-center">Tối</span>
-                              <span className="w-[110px] shrink-0 text-[#168653] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.otherRows.monthTotal.dinner)}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <SplitRevenueCell
+                        size="month"
+                        theme={{ border: "#C7DCEC", borderClass: "border-[#C7DCEC]", cellBg: "bg-[#E8F5E9]", totalBg: "bg-green-200/30", totalText: "text-[#10284A]", labelText: "text-slate-600", valueText: "text-[#168653]" }}
+                        total={formatCurrencyNoUnit(dailyReportData.otherRows.monthTotal.total) || "0"}
+                        lunch={formatCurrencyNoUnit(dailyReportData.otherRows.monthTotal.lunch) || "0"}
+                        dinner={formatCurrencyNoUnit(dailyReportData.otherRows.monthTotal.dinner) || "0"}
+                      />
                     </TableRow>
                   </TableBody>
 
@@ -2857,53 +2836,22 @@ const DailyReport = () => {
                         </div>
                       </TableCell>
                       {dailyReportData.dates.map(dateStr => (
-                        <TableCell key={dateStr} className="border border-[#8FB4D5] p-0 align-middle text-white">
-                          <div className="flex h-full w-full divide-x divide-[#8FB4D5]/50">
-                            <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-[#2a598a] text-[#FFC35A] min-w-[110px] whitespace-nowrap">
-                              {formatCurrency(dailyReportData.footerTotals[dateStr]?.preTax) || "0"}
-                            </div>
-                            <div className="flex flex-col w-[170px] shrink-0 justify-center divide-y divide-[#8FB4D5]/50">
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#FFC35A]/80">
-                                <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Trưa</span>
-                                <span className="w-[110px] shrink-0 text-[#FFC35A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.lunchPreTax) || "0"}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#FFC35A]/80">
-                                <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Tối</span>
-                                <span className="w-[110px] shrink-0 text-[#FFC35A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.dinnerPreTax) || "0"}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
+                        <SplitRevenueCell
+                          key={dateStr}
+                          size="day"
+                          theme={{ border: "#8FB4D5", borderClass: "border-[#8FB4D5]", cellBg: "", totalBg: "bg-[#2a598a]", totalText: "text-[#FFC35A]", labelText: "text-[#FFC35A]/80", valueText: "text-[#FFC35A]" }}
+                          total={formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.preTax) || "0"}
+                          lunch={formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.lunchPreTax) || "0"}
+                          dinner={formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.dinnerPreTax) || "0"}
+                        />
                       ))}
-                      <TableCell className="border border-[#8FB4D5] p-0 align-middle bg-[#1a3a63] text-[#FFC35A]">
-                        <div className="flex h-full w-full divide-x divide-[#8FB4D5]/50">
-                          <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-[#183b66] text-[#FFD580] min-w-[120px] whitespace-nowrap">
-                            {formatCurrency(dailyReportData.monthPreTax) || "0"}
-                          </div>
-                          <div className="flex flex-col w-[180px] shrink-0 justify-center divide-y divide-[#8FB4D5]/50">
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#FFC35A]/80">
-                              <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Trưa</span>
-                              <span className="w-[120px] shrink-0 text-[#FFC35A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.monthLunchPreTax) || "0"}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#FFC35A]/80">
-                              <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Tối</span>
-                              <span className="w-[120px] shrink-0 text-[#FFC35A] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.monthDinnerPreTax) || "0"}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <SplitRevenueCell
+                        size="month"
+                        theme={{ border: "#8FB4D5", borderClass: "border-[#8FB4D5]", cellBg: "bg-[#1a3a63]", totalBg: "bg-[#183b66]", totalText: "text-[#FFD580]", labelText: "text-[#FFC35A]/80", valueText: "text-[#FFC35A]" }}
+                        total={formatCurrencyNoUnit(dailyReportData.monthPreTax) || "0"}
+                        lunch={formatCurrencyNoUnit(dailyReportData.monthLunchPreTax) || "0"}
+                        dinner={formatCurrencyNoUnit(dailyReportData.monthDinnerPreTax) || "0"}
+                      />
                     </TableRow>
 
                     {/* Tổng doanh thu bao gồm thuế */}
@@ -2915,53 +2863,22 @@ const DailyReport = () => {
                         </div>
                       </TableCell>
                       {dailyReportData.dates.map(dateStr => (
-                        <TableCell key={dateStr} className="border border-[#8FB4D5] p-0 align-middle text-white">
-                          <div className="flex h-full w-full divide-x divide-[#8FB4D5]/50">
-                            <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-[#22507f] text-[#68F0B0] min-w-[110px] whitespace-nowrap">
-                              {formatCurrency(dailyReportData.footerTotals[dateStr]?.gross) || "0"}
-                            </div>
-                            <div className="flex flex-col w-[170px] shrink-0 justify-center divide-y divide-[#8FB4D5]/50">
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#68F0B0]/80">
-                                <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Trưa</span>
-                                <span className="w-[110px] shrink-0 text-[#68F0B0] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.lunchGross) || "0"}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                              <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#68F0B0]/80">
-                                <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Tối</span>
-                                <span className="w-[110px] shrink-0 text-[#68F0B0] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                  <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.dinnerGross) || "0"}</span>
-                                  <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
+                        <SplitRevenueCell
+                          key={dateStr}
+                          size="day"
+                          theme={{ border: "#8FB4D5", borderClass: "border-[#8FB4D5]", cellBg: "", totalBg: "bg-[#22507f]", totalText: "text-[#68F0B0]", labelText: "text-[#68F0B0]/80", valueText: "text-[#68F0B0]" }}
+                          total={formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.gross) || "0"}
+                          lunch={formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.lunchGross) || "0"}
+                          dinner={formatCurrencyNoUnit(dailyReportData.footerTotals[dateStr]?.dinnerGross) || "0"}
+                        />
                       ))}
-                      <TableCell className="border border-[#8FB4D5] p-0 align-middle bg-[#132c4e] text-[#68F0B0]">
-                        <div className="flex h-full w-full divide-x divide-[#8FB4D5]/50">
-                          <div className="flex-1 flex items-center justify-center py-2 px-2 text-[15px] sm:text-[17px] font-black bg-[#102745] text-[#A0FFC8] min-w-[120px] whitespace-nowrap">
-                            {formatCurrency(dailyReportData.monthGross) || "0"}
-                          </div>
-                          <div className="flex flex-col w-[180px] shrink-0 justify-center divide-y divide-[#8FB4D5]/50">
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#68F0B0]/80">
-                              <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Trưa</span>
-                              <span className="w-[120px] shrink-0 text-[#68F0B0] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.monthLunchGross) || "0"}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                            <div className="flex items-stretch py-1.5 text-[13px] sm:text-[14px] font-semibold text-[#68F0B0]/80">
-                              <span className="w-[60px] shrink-0 border-r border-[#8FB4D5] pl-2 flex items-center">Tối</span>
-                              <span className="w-[120px] shrink-0 text-[#68F0B0] text-right pr-2 whitespace-nowrap flex justify-end items-center">
-                                <span className="flex-1 min-w-0 text-right tabular-nums">{formatCurrencyNoUnit(dailyReportData.monthDinnerGross) || "0"}</span>
-                                <span className="w-[18px] shrink-0 text-left pl-2">đ</span>
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </TableCell>
+                      <SplitRevenueCell
+                        size="month"
+                        theme={{ border: "#8FB4D5", borderClass: "border-[#8FB4D5]", cellBg: "bg-[#132c4e]", totalBg: "bg-[#102745]", totalText: "text-[#A0FFC8]", labelText: "text-[#68F0B0]/80", valueText: "text-[#68F0B0]" }}
+                        total={formatCurrencyNoUnit(dailyReportData.monthGross) || "0"}
+                        lunch={formatCurrencyNoUnit(dailyReportData.monthLunchGross) || "0"}
+                        dinner={formatCurrencyNoUnit(dailyReportData.monthDinnerGross) || "0"}
+                      />
                     </TableRow>
                   </TableFooter>
                 </Table>
