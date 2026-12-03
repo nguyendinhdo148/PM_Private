@@ -83,7 +83,7 @@ export default [
 
     route(
       "daily-report/:reportId",
-      "routes/dashboard/DailyReport.tsx",
+      "routes/dashboard/dailyreport/DailyReport.tsx",
     ),
 
     route(
