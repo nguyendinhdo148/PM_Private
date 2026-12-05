@@ -35,3 +35,10 @@ export const useGetWorkspaceDetailsQuery = (workspaceId: string) => {
     queryFn: async () => fetchData(`/workspaces/${workspaceId}`),
   });
 };
+
+export const useInviteMemberMutation = () => {
+  return useMutation({
+    mutationFn: (data: { email: string; role: string; workspaceId: string }) =>
+      postData(`/workspaces/${data.workspaceId}/invite-member`, data),
+  });
+};

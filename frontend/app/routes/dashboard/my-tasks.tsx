@@ -1,10 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import {
-  Plus, Trash2, List, Download, CalendarDays, CalendarRange,
+  Plus, Trash2, List, Download, CalendarDays,
   ChevronLeft, ChevronRight, Loader2, Send, Copy, Check, FileSpreadsheet,
+  Filter, Wallet, Receipt, ReceiptText, Users, Coins, TrendingUp, TrendingDown,
+  BarChart3, ArrowUpRight, ArrowDownRight, ArrowRight, CreditCard, Lightbulb,
+  Sparkles, History, PieChart as PieChartIcon, type LucideIcon,
 } from "lucide-react";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -361,6 +363,107 @@ const AiAnswerRenderer = React.memo(function AiAnswerRenderer({ text }: { text: 
 // ============================================================
 // MAIN
 // ============================================================
+
+// ============================================================
+// UI HELPERS (chỉ phục vụ giao diện)
+// ============================================================
+
+const Panel = ({
+  title,
+  description,
+  icon: Icon,
+  action,
+  children,
+  className = "",
+  bodyClassName = "px-5 pb-5",
+}: {
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  icon?: LucideIcon;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) => (
+  <section className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>
+    {(title || action) && (
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-5">
+        <div className="flex min-w-0 items-start gap-3">
+          {Icon && (
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
+              <Icon className="size-[18px]" />
+            </span>
+          )}
+          <div className="min-w-0">
+            {title && <h3 className="text-[15px] font-semibold text-slate-900">{title}</h3>}
+            {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+          </div>
+        </div>
+        {action}
+      </div>
+    )}
+    <div className={bodyClassName}>{children}</div>
+  </section>
+);
+
+const KPI_TONES = {
+  sky: "bg-sky-50 text-sky-600",
+  blue: "bg-blue-50 text-blue-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+  amber: "bg-amber-50 text-amber-600",
+  rose: "bg-rose-50 text-rose-600",
+} as const;
+
+const KpiCard = ({
+  label,
+  value,
+  sub,
+  icon: Icon,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  sub: React.ReactNode;
+  icon: LucideIcon;
+  tone: keyof typeof KPI_TONES;
+}) => (
+  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <span className={`flex size-8 items-center justify-center rounded-lg ${KPI_TONES[tone]}`}>
+        <Icon className="size-4" />
+      </span>
+    </div>
+    <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{value}</p>
+    <p className="mt-1 truncate text-xs text-slate-500 tabular-nums">{sub}</p>
+  </div>
+);
+
+const MiniStat = ({
+  label,
+  value,
+  icon: Icon,
+  valueClass = "text-slate-900",
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon: LucideIcon;
+  valueClass?: string;
+}) => (
+  <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+      <Icon className="size-4" />
+    </span>
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <p className={`truncate text-base font-bold tabular-nums ${valueClass}`}>{value}</p>
+    </div>
+  </div>
+);
+
+const selectClass =
+  "h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-xs transition-colors hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400";
+
 
 const MyTasks = () => {
   const navigate = useNavigate();
@@ -1189,46 +1292,58 @@ const handleExportSummaryReport = () => {
   // RENDER
   // ============================================================
   return (
-    <div className="space-y-6 p-6 bg-slate-50 min-h-screen">
+    <div className="mx-auto max-w-[1600px] space-y-6">
       {/* HEADER */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold text-slate-900 tracking-tight">Tổng quan báo cáo</h1>
-          <p className="text-slate-500 text-sm mt-1 flex items-center gap-2">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Tổng quan báo cáo</h2>
+          <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
             Phân tích hiệu quả kinh doanh đa tháng
             {loadingExpenses && (
-              <span className="text-slate-400 flex items-center gap-1 text-xs">
-                <Loader2 className="w-3 h-3 animate-spin" /> Đang tải chi phí
+              <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
+                <Loader2 className="h-3 w-3 animate-spin" /> Đang tải chi phí
               </span>
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2 bg-white p-1.5 rounded-lg shadow-sm border border-slate-200">
-          <div className="relative">
-            <CalendarDays className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              type="month"
-              value={newMonth}
-              onChange={(e) => setNewMonth(e.target.value)}
-              className="w-44 pl-10 bg-slate-50 border-slate-200"
-            />
-          </div>
-          <Button onClick={handleCreateMonth} className="gap-2 bg-slate-900 hover:bg-slate-800">
-            <Plus className="w-4 h-4" /> Tạo tháng
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={handleExportExcel} variant="outline" className="gap-2 border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+            <Download className="h-4 w-4 text-blue-600" /> Xuất Excel
           </Button>
+          <Button onClick={handleExportSummaryReport} variant="outline" className="gap-2 border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+            <FileSpreadsheet className="h-4 w-4 text-violet-600" /> Xuất BC Tổng Hợp
+          </Button>
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+            <div className="relative">
+              <CalendarDays className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                type="month"
+                value={newMonth}
+                onChange={(e) => setNewMonth(e.target.value)}
+                onClick={(e) => {
+                  try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt không hỗ trợ */ }
+                }}
+                className="h-8 w-44 cursor-pointer border-0 bg-transparent pl-9 shadow-none focus-visible:ring-0 [&::-webkit-calendar-picker-indicator]:hidden"
+              />
+            </div>
+            <Button onClick={handleCreateMonth} size="sm" className="h-8 gap-1.5 rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+              <Plus className="h-4 w-4" /> Tạo tháng
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* FILTER BAR */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <CalendarRange className="w-5 h-5 text-slate-700" />
-          <span className="font-medium text-slate-700 text-sm">Lọc dữ liệu</span>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+        <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <Filter className="h-4 w-4 text-slate-400" />
+          Lọc dữ liệu
         </div>
-
+        <div className="hidden h-5 w-px bg-slate-200 sm:block" />
         <div className="flex flex-wrap items-center gap-2">
           <select
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+            className={selectClass}
             value={filterYear}
             onChange={(e) => { setFilterYear(e.target.value); setFilterMonth("all"); setFilterQuarter("all"); }}
           >
@@ -1237,7 +1352,7 @@ const handleExportSummaryReport = () => {
           </select>
 
           <select
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+            className={selectClass}
             value={filterQuarter}
             onChange={(e) => { setFilterQuarter(e.target.value); setFilterMonth("all"); }}
           >
@@ -1249,7 +1364,7 @@ const handleExportSummaryReport = () => {
           </select>
 
           <select
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900"
+            className={selectClass}
             value={filterMonth}
             onChange={(e) => setFilterMonth(e.target.value)}
           >
@@ -1261,105 +1376,90 @@ const handleExportSummaryReport = () => {
                 return <option key={m} value={m}>{`Tháng ${p[1]}/${p[0]}`}</option>;
               })}
           </select>
-
-          <Button onClick={handleExportExcel} className="gap-2 ml-2 bg-blue-600 hover:bg-blue-700 text-white">
-            <Download className="w-4 h-4" /> Xuất Excel
-          </Button>
-
-          <Button onClick={handleExportSummaryReport} className="gap-2 bg-purple-600 hover:bg-purple-700 text-white">
-            <FileSpreadsheet className="w-4 h-4" /> Xuất BC Tổng Hợp
-          </Button>
         </div>
+        <span className="ml-auto rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+          {filteredData.length} tháng
+        </span>
       </div>
 
       {/* KPI CARDS */}
-      <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <Card className="border-0 shadow-sm bg-slate-900 text-white">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide">Tổng doanh thu</p>
-            <p className="text-2xl font-bold mt-2">{fmtCompact(totalOfFilteredData.totalGross)}</p>
-            <p className="text-xs text-slate-400 mt-1">{formatCurrency(totalOfFilteredData.totalGross)} đ</p>
-          </CardContent>
-        </Card>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1e3a8a] to-[#0f172a] p-4 text-white shadow-md">
+          <div className="absolute -right-6 -top-6 size-24 rounded-full bg-white/5" />
+          <div className="relative flex items-center justify-between gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-blue-100/80">Tổng doanh thu</p>
+            <span className="flex size-8 items-center justify-center rounded-lg bg-white/10">
+              <Wallet className="size-4" />
+            </span>
+          </div>
+          <p className="relative mt-3 text-2xl font-bold tracking-tight tabular-nums">{fmtCompact(totalOfFilteredData.totalGross)}</p>
+          <p className="relative mt-1 truncate text-xs text-blue-100/80 tabular-nums">{formatCurrency(totalOfFilteredData.totalGross)} đ</p>
+        </div>
 
-        <Card className="border-0 shadow-sm bg-sky-600 text-white">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-sky-100 uppercase tracking-wide">DT trước thuế</p>
-            <p className="text-2xl font-bold mt-2">{fmtCompact(totalOfFilteredData.preTaxRevenue)}</p>
-            <p className="text-xs text-sky-100 mt-1">{formatCurrency(totalOfFilteredData.preTaxRevenue)} đ</p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-blue-600 text-white">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-blue-100 uppercase tracking-wide">Tổng khách</p>
-            <p className="text-2xl font-bold mt-2">{totalOfFilteredData.guestCount}</p>
-            <p className="text-xs text-blue-100 mt-1">
-              {totalOfFilteredData.guestCount > 0
-                ? formatCurrency(totalOfFilteredData.totalGross / totalOfFilteredData.guestCount) + " đ/khách"
-                : "—"}
+        <KpiCard
+          label="DT trước thuế"
+          icon={Receipt}
+          tone="sky"
+          value={fmtCompact(totalOfFilteredData.preTaxRevenue)}
+          sub={`${formatCurrency(totalOfFilteredData.preTaxRevenue)} đ`}
+        />
+        <KpiCard
+          label="Tổng khách"
+          icon={Users}
+          tone="blue"
+          value={formatCurrency(totalOfFilteredData.guestCount)}
+          sub={totalOfFilteredData.guestCount > 0
+            ? formatCurrency(totalOfFilteredData.totalGross / totalOfFilteredData.guestCount) + " đ/khách"
+            : "—"}
+        />
+        <KpiCard
+          label="Tổng bill"
+          icon={ReceiptText}
+          tone="emerald"
+          value={formatCurrency(totalOfFilteredData.billCount)}
+          sub={totalOfFilteredData.billCount > 0
+            ? (totalOfFilteredData.guestCount / totalOfFilteredData.billCount).toFixed(2) + " khách/bill"
+            : "—"}
+        />
+        <KpiCard
+          label="Định phí"
+          icon={Coins}
+          tone="amber"
+          value={fmtCompact(totalOfFilteredData.totalExpense)}
+          sub={`${totalOfFilteredData.daysCount} ngày`}
+        />
+        <div
+          className={`rounded-2xl border p-4 shadow-sm ${profitAfterFixed >= 0 ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className={`text-xs font-medium uppercase tracking-wide ${profitAfterFixed >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+              Kết quả sau ĐP
             </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-emerald-600 text-white">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-emerald-100 uppercase tracking-wide">Tổng bill</p>
-            <p className="text-2xl font-bold mt-2">{totalOfFilteredData.billCount}</p>
-            <p className="text-xs text-emerald-100 mt-1">
-              {totalOfFilteredData.billCount > 0
-                ? (totalOfFilteredData.guestCount / totalOfFilteredData.billCount).toFixed(2) + " khách/bill"
-                : "—"}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm bg-amber-600 text-white">
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-amber-100 uppercase tracking-wide">Định phí</p>
-            <p className="text-2xl font-bold mt-2">{fmtCompact(totalOfFilteredData.totalExpense)}</p>
-            <p className="text-xs text-amber-100 mt-1">{totalOfFilteredData.daysCount} ngày</p>
-          </CardContent>
-        </Card>
-
-        <Card className={`border-0 shadow-sm text-white ${profitAfterFixed >= 0 ? "bg-emerald-700" : "bg-rose-600"}`}>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium uppercase tracking-wide opacity-90">Kết quả sau ĐP</p>
-            <p className="text-2xl font-bold mt-2">{fmtCompact(profitAfterFixed)}</p>
-            <p className="text-xs opacity-90 mt-1">Biên {profitMargin.toFixed(1)}%</p>
-          </CardContent>
-        </Card>
+            <span className={`flex size-8 items-center justify-center rounded-lg ${profitAfterFixed >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
+              {profitAfterFixed >= 0 ? <TrendingUp className="size-4" /> : <TrendingDown className="size-4" />}
+            </span>
+          </div>
+          <p className={`mt-3 text-2xl font-bold tracking-tight tabular-nums ${profitAfterFixed >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+            {fmtCompact(profitAfterFixed)}
+          </p>
+          <p className={`mt-1 text-xs tabular-nums ${profitAfterFixed >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+            Biên {profitMargin.toFixed(1)}%
+          </p>
+        </div>
       </div>
 
       {/* STATS PHỤ */}
       {stats && (
-        <div className="grid gap-3 md:grid-cols-4">
-          <Card className="border border-slate-200 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">Tăng trưởng TB</p>
-              <p className={`text-xl font-bold mt-1 ${stats.avgGrowth >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                {stats.avgGrowth >= 0 ? "+" : ""}{stats.avgGrowth.toFixed(1)}%
-              </p>
-            </CardContent>
-          </Card>
-          <Card className="border border-slate-200 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">Doanh thu TB tháng</p>
-              <p className="text-xl font-bold mt-1 text-slate-800">{formatCurrency(Math.round(stats.avgRevenue))}</p>
-            </CardContent>
-          </Card>
-          <Card className="border border-slate-200 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">Tháng cao nhất</p>
-              <p className="text-xl font-bold mt-1 text-slate-800">{formatCurrency(stats.maxRevenue)}</p>
-            </CardContent>
-          </Card>
-          <Card className="border border-slate-200 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">Tháng thấp nhất</p>
-              <p className="text-xl font-bold mt-1 text-slate-800">{formatCurrency(stats.minRevenue)}</p>
-            </CardContent>
-          </Card>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MiniStat
+            label="Tăng trưởng TB"
+            icon={stats.avgGrowth >= 0 ? TrendingUp : TrendingDown}
+            valueClass={stats.avgGrowth >= 0 ? "text-emerald-600" : "text-red-600"}
+            value={`${stats.avgGrowth >= 0 ? "+" : ""}${stats.avgGrowth.toFixed(1)}%`}
+          />
+          <MiniStat label="Doanh thu TB tháng" icon={BarChart3} value={`${formatCurrency(Math.round(stats.avgRevenue))} đ`} />
+          <MiniStat label="Tháng cao nhất" icon={ArrowUpRight} value={`${formatCurrency(stats.maxRevenue)} đ`} />
+          <MiniStat label="Tháng thấp nhất" icon={ArrowDownRight} value={`${formatCurrency(stats.minRevenue)} đ`} />
         </div>
       )}
 
@@ -1367,230 +1467,194 @@ const handleExportSummaryReport = () => {
       {latestMonth && (() => {
         const profit = (latestMonth.preTaxRevenue || 0) - (latestMonth.totalExpense || 0);
         const margin = latestMonth.preTaxRevenue > 0 ? (profit / latestMonth.preTaxRevenue) * 100 : 0;
+        const items = [
+          { label: "Doanh thu (VAT)", value: fmtCompact(latestMonth.totalGross), sub: `${formatCurrency(latestMonth.totalGross)} đ`, cls: "text-slate-900", subCls: "text-slate-400" },
+          { label: "DT trước thuế", value: fmtCompact(latestMonth.preTaxRevenue), sub: `${formatCurrency(latestMonth.preTaxRevenue)} đ`, cls: "text-sky-700", subCls: "text-slate-400" },
+          { label: "Định phí", value: fmtCompact(latestMonth.totalExpense || 0), sub: `${formatCurrency(latestMonth.totalExpense || 0)} đ`, cls: "text-amber-600", subCls: "text-slate-400" },
+          { label: "Kết quả sau ĐP", value: fmtCompact(profit), sub: `Biên ${margin.toFixed(1)}%`, cls: profit >= 0 ? "text-emerald-600" : "text-rose-600", subCls: profit >= 0 ? "text-emerald-500" : "text-rose-500" },
+          {
+            label: "Khách", value: latestMonth.guestCount,
+            sub: latestMonth.guestCount > 0 ? formatCurrency(latestMonth.totalGross / latestMonth.guestCount) + " đ/khách" : "—",
+            cls: "text-blue-600", subCls: "text-slate-400",
+          },
+          {
+            label: "Bill", value: latestMonth.billCount,
+            sub: latestMonth.billCount > 0 ? (latestMonth.guestCount / latestMonth.billCount).toFixed(2) + " khách/bill" : "—",
+            cls: "text-emerald-600", subCls: "text-slate-400",
+          },
+        ];
         return (
-          <Card className="border-l-4 border-l-violet-500 border-y border-r border-slate-200 shadow-sm bg-white">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between flex-wrap gap-3">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-violet-50 via-white to-white px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                  <CalendarDays className="size-5" />
+                </span>
                 <div>
                   <div className="flex items-center gap-2">
-                    <CardTitle className="text-xl font-semibold text-slate-900">
-                      {latestMonth.title}
-                    </CardTitle>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-sm bg-violet-100 text-violet-700 uppercase tracking-wide">
+                    <h3 className="text-lg font-semibold text-slate-900">{latestMonth.title}</h3>
+                    <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                       Mới nhất
                     </span>
                   </div>
-                  <CardDescription className="mt-1">
+                  <p className="mt-0.5 text-xs text-slate-500">
                     Báo cáo gần nhất · {latestMonth.daysCount} ngày đã ghi nhận
-                  </CardDescription>
-                </div>
-                <Button
-                  onClick={() => navigate(`/daily-report/${latestMonth._id}`)}
-                  className="gap-2 bg-slate-900 hover:bg-slate-800 text-white"
-                >
-                  <List className="w-4 h-4" /> Xem chi tiết
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-4">
-                <div>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide">Doanh thu (VAT)</p>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">{fmtCompact(latestMonth.totalGross)}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{formatCurrency(latestMonth.totalGross)} đ</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide">DT trước thuế</p>
-                  <p className="text-lg font-semibold text-sky-700 mt-1">{fmtCompact(latestMonth.preTaxRevenue)}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{formatCurrency(latestMonth.preTaxRevenue)} đ</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide">Định phí</p>
-                  <p className="text-lg font-semibold text-amber-600 mt-1">{fmtCompact(latestMonth.totalExpense || 0)}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{formatCurrency(latestMonth.totalExpense || 0)} đ</p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide">Kết quả sau ĐP</p>
-                  <p className={`text-lg font-semibold mt-1 ${profit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
-                    {fmtCompact(profit)}
-                  </p>
-                  <p className={`text-[11px] mt-0.5 ${profit >= 0 ? "text-emerald-500" : "text-rose-500"}`}>
-                    Biên {margin.toFixed(1)}%
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide">Khách</p>
-                  <p className="text-lg font-semibold text-blue-600 mt-1">{latestMonth.guestCount}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {latestMonth.guestCount > 0
-                      ? formatCurrency(latestMonth.totalGross / latestMonth.guestCount) + " đ/khách"
-                      : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 uppercase tracking-wide">Bill</p>
-                  <p className="text-lg font-semibold text-emerald-600 mt-1">{latestMonth.billCount}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    {latestMonth.billCount > 0
-                      ? (latestMonth.guestCount / latestMonth.billCount).toFixed(2) + " khách/bill"
-                      : "—"}
                   </p>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+              <Button
+                onClick={() => navigate(`/daily-report/${latestMonth._id}`)}
+                className="gap-2 bg-slate-900 text-white hover:bg-slate-800"
+              >
+                Xem chi tiết <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 divide-slate-100 md:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+              {items.map((it) => (
+                <div key={it.label} className="px-5 py-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{it.label}</p>
+                  <p className={`mt-1 text-lg font-bold tabular-nums ${it.cls}`}>{it.value}</p>
+                  <p className={`mt-0.5 truncate text-[11px] tabular-nums ${it.subCls}`}>{it.sub}</p>
+                </div>
+              ))}
+            </div>
+          </section>
         );
       })()}
 
       {/* CƠ CẤU + PAYMENT */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base text-slate-800">Cơ cấu doanh thu</CardTitle>
-            <CardDescription>
-              {latestMonth
-                ? `${latestMonth.title} · Món ăn / Đồ uống / Khác`
-                : "Món ăn / Đồ uống / Khác"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              <div className="h-[220px]">
-                {revenueMixTotal > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={revenueMix} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={2}>
-                        {revenueMix.map((e, i) => <Cell key={i} fill={e.color} />)}
-                      </Pie>
-                      <Tooltip formatter={(v: any) => formatCurrency(v) + " đ"} contentStyle={{ borderRadius: 8, border: "1px solid #e5e7eb" }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="h-full flex items-center justify-center text-sm text-slate-400">Chưa có dữ liệu</div>
-                )}
-              </div>
-              <div className="space-y-3">
-                {revenueMix.map((r) => {
-                  const pct = revenueMixTotal > 0 ? (r.value / revenueMixTotal) * 100 : 0;
-                  return (
-                    <div key={r.name}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="flex items-center gap-2 text-slate-700">
-                          <span className="w-2.5 h-2.5 rounded-sm" style={{ background: r.color }} />
-                          {r.name}
-                        </span>
-                        <span className="font-semibold text-slate-900 tabular-nums">{pct.toFixed(1)}%</span>
-                      </div>
-                      <div className="text-xs text-slate-500 tabular-nums">{formatCurrency(r.value)} đ</div>
-                    </div>
-                  );
-                })}
-              </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Panel
+          title="Cơ cấu doanh thu"
+          icon={PieChartIcon}
+          description={latestMonth ? `${latestMonth.title} · Món ăn / Đồ uống / Khác` : "Món ăn / Đồ uống / Khác"}
+        >
+          <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
+            <div className="h-[220px]">
+              {revenueMixTotal > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={revenueMix} dataKey="value" nameKey="name" innerRadius={60} outerRadius={92} paddingAngle={2} stroke="none">
+                      {revenueMix.map((e, i) => <Cell key={i} fill={e.color} />)}
+                    </Pie>
+                    <Tooltip formatter={(v: any) => formatCurrency(v) + " đ"} contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgba(15,23,42,.08)" }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">Chưa có dữ liệu</div>
+              )}
             </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base text-slate-800">Phương thức thanh toán</CardTitle>
-            <CardDescription>
-              {latestMonth ? `${latestMonth.title} · Cơ cấu theo giá trị` : "Cơ cấu theo giá trị giao dịch"}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {paymentMix.map((p) => {
-                const pct = paymentTotal > 0 ? (p.value / paymentTotal) * 100 : 0;
+            <div className="space-y-2">
+              {revenueMix.map((r) => {
+                const pct = revenueMixTotal > 0 ? (r.value / revenueMixTotal) * 100 : 0;
                 return (
-                  <div key={p.name}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="flex items-center gap-2 text-slate-700">
-                        <span className="w-2.5 h-2.5 rounded-sm" style={{ background: p.color }} />
-                        {p.name}
+                  <div key={r.name} className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
+                    <div className="flex justify-between text-sm">
+                      <span className="flex items-center gap-2 font-medium text-slate-700">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} />
+                        {r.name}
                       </span>
                       <span className="font-semibold text-slate-900 tabular-nums">{pct.toFixed(1)}%</span>
                     </div>
-                    <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.color }} />
-                    </div>
-                    <div className="text-xs text-slate-500 mt-1 tabular-nums">{formatCurrency(p.value)} đ</div>
+                    <div className="mt-0.5 pl-[18px] text-xs text-slate-500 tabular-nums">{formatCurrency(r.value)} đ</div>
                   </div>
                 );
               })}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
+
+        <Panel
+          title="Phương thức thanh toán"
+          icon={CreditCard}
+          description={latestMonth ? `${latestMonth.title} · Cơ cấu theo giá trị` : "Cơ cấu theo giá trị giao dịch"}
+        >
+          <div className="space-y-4">
+            {paymentMix.map((p) => {
+              const pct = paymentTotal > 0 ? (p.value / paymentTotal) * 100 : 0;
+              return (
+                <div key={p.name}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="flex items-center gap-2 font-medium text-slate-700">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
+                      {p.name}
+                    </span>
+                    <span className="flex items-baseline gap-2 tabular-nums">
+                      <span className="text-xs text-slate-500">{formatCurrency(p.value)} đ</span>
+                      <span className="w-12 text-right font-semibold text-slate-900">{pct.toFixed(1)}%</span>
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: p.color }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
       </div>
 
-      {/* CHART DOANH THU */}
+      {/* CHARTS */}
       {allChartData.length > 0 && (
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base text-slate-800">Doanh thu theo tháng</CardTitle>
-                <CardDescription>Biến động tổng doanh thu qua các tháng</CardDescription>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+          <Panel
+            className="xl:col-span-3"
+            title="Doanh thu theo tháng"
+            icon={BarChart3}
+            description="Biến động tổng doanh thu qua các tháng"
+            action={totalPages > 1 && (
+              <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5">
+                <Button variant="ghost" size="icon" onClick={() => setChartIndex(chartIndex - 1)} disabled={chartIndex === 0} className="h-7 w-7">
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <span className="px-1 text-xs text-slate-500 tabular-nums">{chartIndex + 1} / {totalPages}</span>
+                <Button variant="ghost" size="icon" onClick={() => setChartIndex(chartIndex + 1)} disabled={chartIndex >= totalPages - 1} className="h-7 w-7">
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
               </div>
-              {totalPages > 1 && (
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="icon" onClick={() => setChartIndex(chartIndex - 1)} disabled={chartIndex === 0} className="h-8 w-8 border-slate-300">
-                    <ChevronLeft className="w-4 h-4" />
-                  </Button>
-                  <span className="text-sm text-slate-500 tabular-nums">{chartIndex + 1} / {totalPages}</span>
-                  <Button variant="outline" size="icon" onClick={() => setChartIndex(chartIndex + 1)} disabled={chartIndex >= totalPages - 1} className="h-8 w-8 border-slate-300">
-                    <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
+            )}
+          >
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#6b7280", fontSize: 12 }} />
-                  <YAxis tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`} axisLine={false} tickLine={false} tick={{ fill: "#6b7280", fontSize: 12 }} />
-                  <Tooltip formatter={(value: number) => [formatCurrency(value) + " đ", "Doanh thu"]} contentStyle={{ borderRadius: 8, border: "1px solid #e5e7eb" }} />
-                  <Bar dataKey="total" fill="#0f172a" radius={[4, 4, 0, 0]} maxBarSize={48} />
+                  <defs>
+                    <linearGradient id="revBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2563eb" />
+                      <stop offset="100%" stopColor="#1e3a8a" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
+                  <YAxis tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`} axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
+                  <Tooltip cursor={{ fill: "#f1f5f9" }} formatter={(value: number) => [formatCurrency(value) + " đ", "Doanh thu"]} contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgba(15,23,42,.08)" }} />
+                  <Bar dataKey="total" fill="url(#revBar)" radius={[6, 6, 0, 0]} maxBarSize={44} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </Panel>
 
-      {/* CHART KHÁCH & BILL */}
-      {allChartData.length > 0 && (
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base text-slate-800">Xu hướng khách & bill</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[260px] w-full">
+          <Panel className="xl:col-span-2" title="Xu hướng khách & bill" icon={Users}>
+            <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#6b7280", fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#6b7280", fontSize: 12 }} />
-                  <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid #e5e7eb" }} />
-                  <Legend />
-                  <Area type="monotone" dataKey="guest" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.15} name="Số khách" />
-                  <Area type="monotone" dataKey="bill" stackId="2" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.15} name="Số bill" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
+                  <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgba(15,23,42,.08)" }} />
+                  <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+                  <Area type="monotone" dataKey="guest" stackId="1" stroke="#3b82f6" strokeWidth={2} fill="#3b82f6" fillOpacity={0.12} name="Số khách" />
+                  <Area type="monotone" dataKey="bill" stackId="2" stroke="#8b5cf6" strokeWidth={2} fill="#8b5cf6" fillOpacity={0.12} name="Số bill" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-          </CardContent>
-        </Card>
+          </Panel>
+        </div>
       )}
 
       {/* INSIGHTS */}
       {insights.length > 0 && (
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base text-slate-800">Điểm cần quan tâm</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <Panel title="Điểm cần quan tâm" icon={Lightbulb}>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {insights.map((ins, i) => {
               const cfg = ins.level === "red"
                 ? { bg: "bg-rose-50 border-rose-200", text: "text-rose-700", dot: "bg-rose-500" }
@@ -1598,26 +1662,26 @@ const handleExportSummaryReport = () => {
                   ? { bg: "bg-amber-50 border-amber-200", text: "text-amber-700", dot: "bg-amber-500" }
                   : { bg: "bg-emerald-50 border-emerald-200", text: "text-emerald-700", dot: "bg-emerald-500" };
               return (
-                <div key={i} className={`flex items-start gap-2.5 p-3 rounded-lg border ${cfg.bg} ${cfg.text} text-sm`}>
-                  <span className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${cfg.dot}`} />
+                <div key={i} className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm ${cfg.bg} ${cfg.text}`}>
+                  <span className={`mt-1.5 h-2 w-2 flex-shrink-0 rounded-full ${cfg.dot}`} />
                   <span>{ins.text}</span>
                 </div>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </Panel>
       )}
 
       {/* ============ AI ANALYST — CHAT UI ============ */}
-      <Card className="border border-slate-200 shadow-sm bg-white overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-200 bg-gradient-to-r from-[#1e3a8a] to-[#0f172a] px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center">
-              <span className="text-white text-sm font-bold">AI</span>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">
+              <Sparkles className="h-5 w-5 text-amber-300" />
             </div>
             <div className="flex-1">
-              <h3 className="text-sm font-semibold text-slate-900">Maxim AI Analyst</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h3 className="text-sm font-semibold text-white">Maxim AI Analyst</h3>
+              <p className="mt-0.5 text-xs text-blue-100/80">
                 Trợ lý phân tích kinh doanh · Trả lời dựa trên số liệu thực
               </p>
             </div>
@@ -1625,27 +1689,28 @@ const handleExportSummaryReport = () => {
               href="https://maximsaigon.vn"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1 transition-colors"
+              className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs text-blue-50 transition-colors hover:bg-white/20"
             >
               maximsaigon.vn
             </a>
           </div>
         </div>
 
-        <div className="bg-slate-50/50">
+        <div className="bg-slate-50/60">
           {!aiAnswer && !aiLoading && (
-            <div className="px-6 py-8">
-              <p className="text-sm text-slate-600 mb-4">
+            <div className="px-5 py-6">
+              <p className="mb-4 text-sm text-slate-600">
                 Chọn một câu hỏi gợi ý bên dưới hoặc tự đặt câu hỏi:
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                 {quickQuestions.map((q) => (
                   <button
                     key={q}
                     onClick={() => handleAskAI(q)}
-                    className="text-left text-sm px-4 py-3 rounded-lg border border-slate-200 bg-white hover:border-slate-400 hover:bg-slate-50 transition-colors text-slate-700"
+                    className="group flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm text-slate-700 transition-all hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-800"
                   >
-                    {q}
+                    <span>{q}</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition-colors group-hover:text-blue-500" />
                   </button>
                 ))}
               </div>
@@ -1653,56 +1718,56 @@ const handleExportSummaryReport = () => {
           )}
 
           {(aiAnswer || aiLoading) && (
-            <div className="px-6 py-5 space-y-5 max-h-[700px] overflow-y-auto">
+            <div className="max-h-[700px] space-y-5 overflow-y-auto px-5 py-5">
               <div className="flex justify-end">
-                <div className="max-w-[75%] rounded-2xl rounded-tr-sm bg-slate-900 text-white px-4 py-2.5 text-sm">
+                <div className="max-w-[75%] rounded-2xl rounded-tr-sm bg-blue-600 px-4 py-2.5 text-sm text-white shadow-sm">
                   {aiPrompt}
                 </div>
               </div>
 
               <div className="flex gap-3">
-                <div className="w-8 h-8 rounded-full bg-slate-900 flex items-center justify-center flex-shrink-0">
-                  <span className="text-white text-xs font-bold">AI</span>
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1e3a8a] to-[#0f172a]">
+                  <Sparkles className="h-4 w-4 text-amber-300" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1.5 flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-700">Maxim AI</span>
-                    <span className="w-1 h-1 rounded-full bg-emerald-500" />
+                    <span className="h-1 w-1 rounded-full bg-emerald-500" />
                     <span className="text-[10px] text-slate-400">
                       {aiLoading ? "đang phân tích" : "đã trả lời"}
                     </span>
                   </div>
 
                   {aiLoading && (
-                    <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 space-y-2">
-                      <div className="h-3 bg-slate-200 rounded w-1/3 animate-pulse" />
-                      <div className="h-3 bg-slate-200 rounded w-full animate-pulse" />
-                      <div className="h-3 bg-slate-200 rounded w-5/6 animate-pulse" />
-                      <p className="text-xs text-slate-500 pt-1 flex items-center gap-2">
-                        <Loader2 className="w-3 h-3 animate-spin" />
+                    <div className="space-y-2 rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3">
+                      <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200" />
+                      <div className="h-3 w-full animate-pulse rounded bg-slate-200" />
+                      <div className="h-3 w-5/6 animate-pulse rounded bg-slate-200" />
+                      <p className="flex items-center gap-2 pt-1 text-xs text-slate-500">
+                        <Loader2 className="h-3 w-3 animate-spin" />
                         Đang tra cứu dữ liệu và phân tích…
                       </p>
                     </div>
                   )}
 
                   {!aiLoading && aiAnswer && (
-                    <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-4">
+                    <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-4 shadow-sm">
                       <AiAnswerRenderer text={aiAnswer} />
-                      <div className="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+                      <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
                         <span className="text-[10px] text-slate-400">
                           Nguồn: dữ liệu báo cáo nội bộ
                         </span>
                         <button
                           onClick={handleCopyAi}
-                          className="text-xs text-slate-500 hover:text-slate-900 flex items-center gap-1.5 transition-colors"
+                          className="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
                         >
                           {aiCopied ? (
                             <>
-                              <Check className="w-3.5 h-3.5" /> Đã copy
+                              <Check className="h-3.5 w-3.5" /> Đã copy
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5" /> Copy
+                              <Copy className="h-3.5 w-3.5" /> Copy
                             </>
                           )}
                         </button>
@@ -1715,15 +1780,15 @@ const handleExportSummaryReport = () => {
           )}
         </div>
 
-        <div className="border-t border-slate-200 bg-white px-6 py-4 space-y-3">
+        <div className="space-y-3 border-t border-slate-200 bg-white px-5 py-4">
           {aiAnswer && !aiLoading && (
             <div className="flex flex-wrap gap-2">
-              <span className="text-xs text-slate-400 py-1.5">Hỏi tiếp:</span>
+              <span className="py-1.5 text-xs text-slate-400">Hỏi tiếp:</span>
               {quickQuestions.slice(0, 6).map((q) => (
                 <button
                   key={q}
                   onClick={() => handleAskAI(q)}
-                  className="text-xs px-3 py-1.5 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 hover:border-slate-400 transition-colors"
+                  className="cursor-pointer rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                 >
                   {q}
                 </button>
@@ -1737,81 +1802,85 @@ const handleExportSummaryReport = () => {
               onChange={(e) => setAiPrompt(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !aiLoading && handleAskAI()}
               placeholder="Đặt câu hỏi về tình hình kinh doanh…"
-              className="flex-1 h-11 border-slate-300 focus-visible:ring-slate-900"
+              className="h-11 flex-1 rounded-xl border-slate-200 bg-slate-50 focus-visible:bg-white focus-visible:ring-blue-500/30"
               disabled={aiLoading}
             />
             <Button
               onClick={() => handleAskAI()}
               disabled={aiLoading || !aiPrompt.trim()}
-              className="gap-2 bg-slate-900 hover:bg-slate-800 text-white h-11 px-5"
+              className="h-11 gap-2 rounded-xl bg-blue-600 px-5 text-white hover:bg-blue-700"
             >
-              {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              {aiLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               {aiLoading ? "Đang phân tích" : "Gửi"}
             </Button>
           </div>
         </div>
-      </Card>
+      </section>
 
       {/* BẢNG CÁC THÁNG TRƯỚC */}
       {olderMonths.length > 0 && (
-        <Card className="border-0 shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base text-slate-800">
-              Các tháng trước ({olderMonths.length})
-            </CardTitle>
-            <CardDescription>Bấm "Chi tiết" để xem báo cáo từng ngày</CardDescription>
-          </CardHeader>
-          <div className="rounded-lg overflow-x-auto">
+        <Panel
+          title={`Các tháng trước (${olderMonths.length})`}
+          icon={History}
+          description={'Bấm "Chi tiết" để xem báo cáo từng ngày'}
+          bodyClassName=""
+        >
+          <div className="overflow-x-auto border-t border-slate-100">
             <Table>
               <TableHeader>
-                <TableRow className="bg-slate-100 hover:bg-slate-100">
-                  <TableHead className="text-slate-700 font-semibold">Kỳ báo cáo</TableHead>
-                  <TableHead className="text-right text-slate-700 font-semibold">DT trước PPV/VAT</TableHead>
-                  <TableHead className="text-right text-slate-700 font-semibold">Tổng DT (VAT)</TableHead>
-                  <TableHead className="text-right text-slate-700 font-semibold">Định phí</TableHead>
-                  <TableHead className="text-right text-slate-700 font-semibold">Kết quả sau ĐP</TableHead>
-                  <TableHead className="text-center text-slate-700 font-semibold">Khách</TableHead>
-                  <TableHead className="text-right text-slate-700 font-semibold">DT / Khách</TableHead>
-                  <TableHead className="text-center text-slate-700 font-semibold">Bill</TableHead>
-                  <TableHead className="text-center text-slate-700 font-semibold">Đã ghi nhận</TableHead>
-                  <TableHead className="text-center text-slate-700 font-semibold">Thao tác</TableHead>
+                <TableRow className="bg-slate-50 hover:bg-slate-50">
+                  <TableHead className="pl-5 text-xs font-semibold uppercase tracking-wide text-slate-500">Kỳ báo cáo</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-slate-500">DT trước PPV/VAT</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Tổng DT (VAT)</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Định phí</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Kết quả sau ĐP</TableHead>
+                  <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Khách</TableHead>
+                  <TableHead className="text-right text-xs font-semibold uppercase tracking-wide text-slate-500">DT / Khách</TableHead>
+                  <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Bill</TableHead>
+                  <TableHead className="text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Đã ghi nhận</TableHead>
+                  <TableHead className="pr-5 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">Thao tác</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {olderMonths.map((r, idx) => {
+                {olderMonths.map((r) => {
                   const profit = (r.preTaxRevenue || 0) - (r.totalExpense || 0);
                   return (
-                    <TableRow key={r._id} className={idx % 2 === 0 ? "bg-white hover:bg-slate-50" : "bg-slate-50/50 hover:bg-slate-50"}>
-                      <TableCell className="font-medium text-slate-800">{r.title}</TableCell>
+                    <TableRow key={r._id} className="border-slate-100 hover:bg-blue-50/40">
+                      <TableCell className="pl-5 font-medium text-slate-800">{r.title}</TableCell>
                       <TableCell className="text-right text-slate-600 tabular-nums">{formatCurrency(r.preTaxRevenue)}</TableCell>
                       <TableCell className="text-right font-semibold text-slate-900 tabular-nums">{formatCurrency(r.totalGross)}</TableCell>
                       <TableCell className="text-right text-amber-600 tabular-nums">{formatCurrency(r.totalExpense || 0)}</TableCell>
-                      <TableCell className={`text-right font-semibold tabular-nums ${profit >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
-                        {formatCurrency(profit)}
+                      <TableCell className="text-right tabular-nums">
+                        <span className={`inline-block rounded-md px-2 py-0.5 font-semibold ${profit >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                          {formatCurrency(profit)}
+                        </span>
                       </TableCell>
                       <TableCell className="text-center text-slate-700 tabular-nums">{r.guestCount}</TableCell>
                       <TableCell className="text-right text-blue-600 tabular-nums">
                         {formatCurrency(r.guestCount > 0 ? r.totalGross / r.guestCount : 0)}
                       </TableCell>
                       <TableCell className="text-center text-slate-700 tabular-nums">{r.billCount}</TableCell>
-                      <TableCell className="text-center text-slate-500 tabular-nums text-xs">{r.daysCount} ngày</TableCell>
                       <TableCell className="text-center">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 tabular-nums">{r.daysCount} ngày</span>
+                      </TableCell>
+                      <TableCell className="pr-5 text-center">
                         <div className="flex justify-center gap-1">
                           <Button
                             onClick={() => navigate(`/daily-report/${r._id}`)}
                             variant="outline"
                             size="sm"
-                            className="gap-1 border-slate-300 text-slate-700 hover:bg-slate-100 text-xs h-8 px-3"
+                            className="h-8 gap-1 border-slate-200 px-3 text-xs text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
                           >
-                            <List className="w-3.5 h-3.5" /> Chi tiết
+                            <List className="h-3.5 w-3.5" /> Chi tiết
                           </Button>
                           <Button
                             onClick={() => handleDelete(r._id)}
                             variant="ghost"
                             size="sm"
-                            className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 h-8 w-8 p-0"
+                            title="Xoá tháng"
+                            className="h-8 w-8 p-0 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </TableCell>
@@ -1821,7 +1890,7 @@ const handleExportSummaryReport = () => {
               </TableBody>
             </Table>
           </div>
-        </Card>
+        </Panel>
       )}
     </div>
   );

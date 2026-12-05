@@ -11,10 +11,22 @@
 html,
 body {
   @apply bg-white dark:bg-gray-950;
+  /* App chỉ có giao diện sáng. Không theo dark mode của Windows, nếu không
+     icon lịch của ô ngày/tháng bị vẽ màu trắng → "biến mất" trên nền trắng. */
+  color-scheme: light;
+}
 
-  @media (prefers-color-scheme: dark) {
-    color-scheme: dark;
-  }
+/* Icon lịch của ô chọn ngày/tháng: rõ hơn, có con trỏ bấm */
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+  border-radius: 4px;
+  padding: 2px;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+input::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: rgb(241 245 249);
 }
 
 @theme inline {
@@ -132,6 +144,29 @@ body {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
   }
+  ::selection {
+    @apply bg-blue-100 text-blue-900;
+  }
+}
+
+/* Thanh cuộn mảnh, gọn hơn */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(203 213 225) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(203 213 225);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgb(148 163 184);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }

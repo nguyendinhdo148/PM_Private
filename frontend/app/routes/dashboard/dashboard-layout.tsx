@@ -43,11 +43,11 @@ const DashboardLayout = () => {
   };
 
   return (
-    <div className="flex h-screen w-full">
+    <div className="flex h-screen w-full bg-slate-50">
       {/* Mobile Sidebar Overlay */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 md:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm md:hidden"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
@@ -64,7 +64,7 @@ const DashboardLayout = () => {
         />
       </div>
 
-      <div className="flex h-full w-full flex-1 flex-col">
+      <div className="flex h-full w-full min-w-0 flex-1 flex-col">
         <Header
           onWorkspaceSelected={handleWorkspaceSelected}
           selectedWorkspace={currentWorkspace}
