@@ -1,5 +1,6 @@
 import DailyRevenue from "../models/dailyRevenue.js";
 import MonthlyReport from "../models/monthlyReport.js";
+import { diffDaily, logHistory, toSnapshot } from "../libs/report-history.js";
 
 // [POST] Import nhiều ngày doanh thu cùng lúc
 export const bulkImport = async (req, res) => {
@@ -52,6 +53,15 @@ export const bulkImport = async (req, res) => {
       ? await DailyRevenue.insertMany(revenues)
       : [];
 
+    if (savedRevenues.length > 0) {
+      await logHistory(req, {
+        reportId,
+        entity: "daily",
+        action: "import",
+        summary: `Import ${savedRevenues.length} ngày từ Excel: ${savedRevenues.map((r) => r.date).sort().join(", ")}`,
+      });
+    }
+
     return res.status(201).json({
       success: true,
       data: savedRevenues,
@@ -95,6 +105,18 @@ export const create = async (req, res) => {
 
     const newRevenue = new DailyRevenue(req.body);
     const savedRevenue = await newRevenue.save();
+
+    await logHistory(req, {
+      reportId,
+      entity: "daily",
+      action: "create",
+      targetId: savedRevenue._id,
+      date: savedRevenue.date,
+      before: null,
+      after: toSnapshot(savedRevenue),
+      changes: diffDaily(null, toSnapshot(savedRevenue)),
+    });
+
     return res.status(201).json({ success: true, data: savedRevenue });
   } catch (error) {
     if (error.code === 11000) {
@@ -161,6 +183,8 @@ export const update = async (req, res) => {
     const totalGross = (Number(cash) || 0) + (Number(transfer) || 0) +
       (Number(card) || 0) + (Number(debt) || 0) + (Number(founderPoints) || 0);
 
+    const beforeDoc = await DailyRevenue.findById(req.params.id).lean();
+
     const updatedRevenue = await DailyRevenue.findByIdAndUpdate(
       req.params.id,
       { founderPoints, cash, transfer, card, debt, totalGross, ...rest },
@@ -173,6 +197,23 @@ export const update = async (req, res) => {
         message: "Không tìm thấy dữ liệu để sửa",
       });
     }
+
+    const before = toSnapshot(beforeDoc);
+    const after = toSnapshot(updatedRevenue);
+    const changes = diffDaily(before, after);
+    if (changes.length > 0) {
+      await logHistory(req, {
+        reportId: updatedRevenue.reportId,
+        entity: "daily",
+        action: "update",
+        targetId: updatedRevenue._id,
+        date: updatedRevenue.date,
+        before,
+        after,
+        changes,
+      });
+    }
+
     return res.status(200).json({ success: true, data: updatedRevenue });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -189,6 +230,17 @@ export const remove = async (req, res) => {
         message: "Không tìm thấy dữ liệu để xóa",
       });
     }
+
+    await logHistory(req, {
+      reportId: deletedRevenue.reportId,
+      entity: "daily",
+      action: "delete",
+      targetId: deletedRevenue._id,
+      date: deletedRevenue.date,
+      before: toSnapshot(deletedRevenue),
+      after: null,
+      changes: diffDaily(toSnapshot(deletedRevenue), null),
+    });
     return res.status(200).json({
       success: true,
       message: "Xóa thành công",

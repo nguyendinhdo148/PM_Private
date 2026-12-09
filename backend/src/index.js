@@ -10,6 +10,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import connectDB from "./utils/db.js";
 import routes from "./routes/index.js";
+import { registerPresence } from "./libs/presence.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -80,6 +81,9 @@ io.on("connection", (socket) => {
   console.log("User connected:", socket.userId);
 
   socket.join(`user:${socket.userId}`);
+
+  // Trạng thái hoạt động (online / lastSeen)
+  registerPresence(io, socket);
 
   socket.on("join-conversation", (conversationId) => {
     socket.join(`conversation:${conversationId}`);

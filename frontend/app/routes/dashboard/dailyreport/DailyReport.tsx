@@ -3,7 +3,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
-import { ArrowLeft, ArrowUp, ArrowDown, Download, Search, Plus, Trash2, EyeOff, Eye, CalendarDays, Upload, Loader2, Save, Check, X, Camera, BarChart3, List } from "lucide-react";
+import { ArrowLeft, ArrowUp, ArrowDown, Download, Search, Plus, Trash2, EyeOff, Eye, CalendarDays, Upload, Loader2, Save, Check, X, Camera, BarChart3, List, History } from "lucide-react";
 import React, { useMemo, useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { fetchData, updateData, postData, deleteData } from "@/lib/fetch-util";
@@ -33,6 +33,7 @@ import {
 } from "./utils";
 import { captureReportScreenshot } from "./screenshot";
 import DailyReportTab, { buildDailyReportData } from "./DailyReportTab";
+import HistoryPanel from "./HistoryPanel";
 
 const DailyReport = () => {
   const { reportId } = useParams<{ reportId: string }>();
@@ -84,6 +85,10 @@ const DailyReport = () => {
   const [selectedDailyStartDate, setSelectedDailyStartDate] = useState<string>("");
   const [selectedDailyEndDate, setSelectedDailyEndDate] = useState<string>("");
 
+  // Lịch sử chỉnh sửa: mở bảng + tải lại dữ liệu sau khi khôi phục
+  const [showHistory, setShowHistory] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
 
   useEffect(() => {
     if (reportId) {
@@ -100,7 +105,7 @@ const DailyReport = () => {
       };
       fetchRevenues();
     }
-  }, [reportId]);
+  }, [reportId, reloadKey]);
 
   useEffect(() => {
     if (reportId) {
@@ -129,7 +134,7 @@ const DailyReport = () => {
       };
       fetchMonthlyReport();
     }
-  }, [reportId]);
+  }, [reportId, reloadKey]);
 
   useEffect(() => {
     if (editingId && editRowRef.current) {
@@ -1350,6 +1355,12 @@ const DailyReport = () => {
 
   return (
     <div id="report-container" className="space-y-4 p-4 sm:p-6">
+      <HistoryPanel
+        reportId={reportId}
+        open={showHistory}
+        onClose={() => setShowHistory(false)}
+        onRestored={() => setReloadKey((k) => k + 1)}
+      />
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="flex items-center gap-3 min-w-0">
@@ -1421,6 +1432,16 @@ const DailyReport = () => {
 
           <Button variant="outline" className="gap-1 sm:gap-2 border-slate-300 text-xs sm:text-sm px-2 sm:px-4" onClick={handleExportExcel}>
             <Download className="w-3 h-3 sm:w-4 sm:h-4" /> <span className="hidden xs:inline">Xuất Excel</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            className="gap-1 sm:gap-2 border-slate-300 text-slate-700 hover:bg-slate-100 text-xs sm:text-sm px-2 sm:px-4"
+            onClick={() => setShowHistory(true)}
+            title="Xem ai đã sửa gì và khôi phục"
+          >
+            <History className="w-3 h-3 sm:w-4 sm:h-4" />
+            <span className="hidden xs:inline">Lịch sử</span>
           </Button>
 
           <Button variant="outline" className="gap-1 sm:gap-2 border-sky-300 text-sky-700 hover:bg-sky-50 text-xs sm:text-sm px-2 sm:px-4" onClick={handleScreenshot}>

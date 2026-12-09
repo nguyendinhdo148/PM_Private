@@ -22,6 +22,7 @@ import {
   deleteGroupConversation,
   uploadFile,
 } from "../controllers/chat.js";
+import { getPresenceList } from "../libs/presence.js";
 const storage = multer.memoryStorage();
 const fileFilter = (req, file, cb) => {
   // Cho phép ảnh
@@ -186,6 +187,9 @@ router.put(
 );
 
 router.get("/users", authMiddleware, getAllUsersForChat);
+
+// Trạng thái hoạt động của người dùng (online / lần cuối hoạt động)
+router.get("/presence", authMiddleware, getPresenceList);
 
 // Get all conversations for current user
 router.get("/conversations", authMiddleware, getUserConversations);

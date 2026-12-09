@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import CreateWorkspace from "@/components/workspace/create-workspace";
 import { fetchData } from "@/lib/fetch-util";
 import { useAuth } from "@/provider/auth-context";
+import { PresenceProvider } from "@/provider/presence-context";
 import type { Workspace } from "@/types";
 import { Loader } from "lucide-react";
 import { useState } from "react";
@@ -43,6 +44,7 @@ const DashboardLayout = () => {
   };
 
   return (
+    <PresenceProvider>
     <div className="flex h-screen w-full bg-slate-50">
       {/* Mobile Sidebar Overlay */}
       {isMobileSidebarOpen && (
@@ -85,6 +87,7 @@ const DashboardLayout = () => {
         setIsCreatingWorkspace={setIsCreatingWorkspace}
       />
     </div>
+    </PresenceProvider>
   );
 };
 

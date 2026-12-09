@@ -1,5 +1,6 @@
 import MonthlyReport from "../models/monthlyReport.js";
 import DailyRevenue from "../models/dailyRevenue.js";
+import { diffExpense, logHistory, pickExpense } from "../libs/report-history.js";
 
 // [POST] Tạo tháng mới
 export const create = async (req, res) => {
@@ -113,6 +114,8 @@ export const update = async (req, res) => {
       });
     }
 
+    const beforeReport = await MonthlyReport.findById(reportId).lean();
+
     const updatedReport = await MonthlyReport.findByIdAndUpdate(
       reportId,
       updateData,
@@ -123,6 +126,19 @@ export const update = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Không tìm thấy báo cáo tháng!",
+      });
+    }
+
+    const changes = diffExpense(beforeReport, updatedReport);
+    if (changes.length > 0) {
+      await logHistory(req, {
+        reportId,
+        entity: "expense",
+        action: "update",
+        targetId: updatedReport._id,
+        before: pickExpense(beforeReport),
+        after: pickExpense(updatedReport),
+        changes,
       });
     }
 

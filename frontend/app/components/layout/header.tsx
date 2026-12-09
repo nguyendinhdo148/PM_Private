@@ -18,6 +18,7 @@ import { useLoaderData, useLocation, useNavigate } from "react-router";
 import { WorkspaceAvatar } from "../workspace/workspace-avatar";
 import { NotificationDropdown } from "@/routes/dashboard/components/notification/NotificationDropdown";
 import { MAIN_NAV_ITEMS, isNavItemActive } from "./sidebar-nav";
+import { OnlineUsers } from "./online-users";
 
 interface HeaderProps {
   onWorkspaceSelected: (workspace: Workspace) => void;
@@ -119,6 +120,9 @@ export const Header = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {/* Ai đang hoạt động — hiện trên mọi trang */}
+          <OnlineUsers />
+
           {/* Notification Dropdown */}
           <NotificationDropdown />
 

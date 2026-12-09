@@ -3,6 +3,12 @@ import { io, Socket } from "socket.io-client";
 import { fetchData, postData, updateData, deleteData } from "@/lib/fetch-util";
 import { useAuth } from "@/provider/auth-context";
 import type { User } from "@/types";
+import { usePresence } from "@/provider/presence-context";
+import {
+  AlertCircle, ArrowLeft, Check, Copy, Crown, FileText, Image as ImageIcon, Loader2, LogOut,
+  MessageCircle, MessagesSquare, Paperclip, Pencil, Search, SendHorizontal, Settings,
+  SmilePlus, SquarePen, Trash2, UserPlus, UsersRound, X,
+} from "lucide-react";
 
 interface Message {
   _id: string;
@@ -14,7 +20,7 @@ interface Message {
   isEdited?: boolean;
   isDeleted?: boolean;
   readBy?: Array<{ user: User; readAt: string }>;
-  reactions?: Array<{ emoji: string; user: User }>;
+  reactions?: Array<{ emoji: string; user: User | string }>;
 }
 
 interface ConversationParticipant {
@@ -29,6 +35,9 @@ interface Conversation {
   participants: ConversationParticipant[];
   name?: string;
   lastMessageText?: string;
+  lastMessage?: { sender?: string | { _id: string } } | string | null;
+  /** Người gửi tin cuối (cập nhật realtime ở client) */
+  lastSenderId?: string;
   createdAt: string;
   unreadCount?: number;
   createdBy?: string;
@@ -47,19 +56,106 @@ const getAttachmentUrl = (fileUrl?: string) => {
     : fileUrl;
 };
 
+// Màu avatar ổn định theo tên (cùng 1 người luôn cùng 1 màu)
+const AVATAR_GRADIENTS = [
+  "from-blue-500 to-indigo-600",
+  "from-emerald-500 to-teal-600",
+  "from-amber-500 to-orange-600",
+  "from-rose-500 to-pink-600",
+  "from-violet-500 to-purple-600",
+  "from-cyan-500 to-sky-600",
+];
+const gradientFor = (seed = "") => {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  return AVATAR_GRADIENTS[h % AVATAR_GRADIENTS.length];
+};
+
 // Component hiển thị Avatar (Ưu tiên ảnh profilePicture, nếu không có thì lấy chữ cái đầu)
-const AvatarRender = ({ user, size = "48px" }: { user?: User; size?: string }) => {
-  if (!user) return <div style={{ width: size, height: size, borderRadius: "50%", backgroundColor: "#cbd5e1", flexShrink: 0 }} />;
+const AvatarRender = ({
+  user,
+  size = "48px",
+  group = false,
+  name,
+  online = false,
+}: {
+  user?: User;
+  size?: string;
+  group?: boolean;
+  name?: string;
+  online?: boolean;
+}) => {
+  const avatar = renderAvatarCore(user, size, group, name);
+  if (!online) return avatar;
   return (
-    <div style={{ width: size, height: size, borderRadius: "50%", backgroundColor: "#cbd5e1", color: "white", display: "flex", alignItems: "center", justifyContent: "center", fontSize: `calc(${size} / 2.5)`, fontWeight: "bold", overflow: "hidden", flexShrink: 0, border: "1px solid #e2e8f0" }}>
+    <span className="relative inline-flex shrink-0">
+      {avatar}
+      <span
+        className="absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-2 ring-white"
+        style={{ width: `calc(${size} / 3.6)`, height: `calc(${size} / 3.6)`, minWidth: 8, minHeight: 8 }}
+      />
+    </span>
+  );
+};
+
+const renderAvatarCore = (user: User | undefined, size: string, group: boolean, name?: string) => {
+  const style = { width: size, height: size, fontSize: `calc(${size} / 2.5)` };
+  if (group || !user) {
+    return (
+      <div
+        style={style}
+        className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-white shadow-sm ${gradientFor(name || "group")}`}
+      >
+        <UsersRound style={{ width: `calc(${size} / 2.2)`, height: `calc(${size} / 2.2)` }} />
+      </div>
+    );
+  }
+  return (
+    <div
+      style={style}
+      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br font-semibold text-white shadow-sm ring-2 ring-white ${gradientFor(user.name || user._id)}`}
+    >
       {user.profilePicture ? (
-        <img src={user.profilePicture} alt={user.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <img src={user.profilePicture} alt={user.name} className="h-full w-full object-cover" />
       ) : (
         getInitials(user.name)
       )}
     </div>
   );
 };
+
+const sameDay = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString();
+
+const dayLabel = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return "Hôm nay";
+  if (d.toDateString() === yesterday.toDateString()) return "Hôm qua";
+  return d.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+};
+
+const formatTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+const REACTIONS = [
+  { emoji: "👍", label: "Thích" },
+  { emoji: "❤️", label: "Yêu thích" },
+  { emoji: "😂", label: "Haha" },
+  { emoji: "😮", label: "Wow" },
+  { emoji: "😢", label: "Buồn" },
+  { emoji: "😡", label: "Phẫn nộ" },
+];
+
+// Chữ tự sinh khi chỉ gửi file — không cần lặp lại trong bong bóng (đã có thẻ file)
+const AUTO_ATTACHMENT_TEXTS = new Set(["Đã gửi tệp đính kèm", ""]);
+
+const idOf = (v?: string | { _id?: string } | null) => (typeof v === "string" ? v : v?._id || "");
+
+// Ai là người gửi tin cuối của hội thoại
+const getLastSenderId = (conv: Conversation) =>
+  conv.lastSenderId || (conv.lastMessage && typeof conv.lastMessage === "object" ? idOf(conv.lastMessage.sender) : "");
 
 const Achieved = () => {
   const { user: currentUser } = useAuth();
@@ -75,6 +171,8 @@ const Achieved = () => {
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [socketConnected, setSocketConnected] = useState(false);
+  const [convSearch, setConvSearch] = useState("");
+  const { isOnline, statusText } = usePresence();
   
   // State Tin nhắn
   const [newMessage, setNewMessage] = useState("");
@@ -251,7 +349,8 @@ const Achieved = () => {
         if (convIndex === -1) return prev;
         const updatedConv = { 
           ...prev[convIndex], 
-          lastMessageText: payload.content || (attachments.length > 0 ? "Đã gửi tệp đính kèm" : "") 
+          lastMessageText: payload.content || (attachments.length > 0 ? "Đã gửi tệp đính kèm" : ""),
+          lastSenderId: currentUser?._id,
         };
         const newConvs = [...prev];
         newConvs.splice(convIndex, 1);
@@ -442,6 +541,7 @@ const Achieved = () => {
           const updatedConv = { 
             ...prev[convIndex], 
             lastMessageText: message.content || "Có tin nhắn mới",
+            lastSenderId: idOf(message.sender) || prev[convIndex].lastSenderId,
             unreadCount: isCurrentConv ? 0 : (prev[convIndex].unreadCount || 0) + 1
           };
           const newConvs = [...prev];
@@ -504,398 +604,798 @@ const Achieved = () => {
     return (user.name || "").toLowerCase().includes(search) || (user.email || "").toLowerCase().includes(search);
   });
 
-  if (!currentUser) return <div style={{ display: "flex", justifyContent: "center", height: "100vh", alignItems: "center" }}>Đang tải dữ liệu...</div>;
+  if (!currentUser) {
+    return (
+      <div className="flex h-[60vh] items-center justify-center gap-2 text-sm text-slate-500">
+        <Loader2 className="h-4 w-4 animate-spin" /> Đang tải dữ liệu...
+      </div>
+    );
+  }
+
+  const visibleConversations = conversations.filter((conv) =>
+    getConversationName(conv).toLowerCase().includes(convSearch.trim().toLowerCase())
+  );
+
+  const canSend = (newMessage.trim().length > 0 || selectedFiles.length > 0) && !uploading;
+
+  const iconBtn =
+    "flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800";
+
+  const modalInput =
+    "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-500/10";
+
+  // Danh sách user dùng chung cho modal tạo chat / thêm thành viên
+  const renderUserRow = (user: User, opts: { selectable: boolean; onClick: () => void }) => {
+    const isSelected = selectedGroupUsers.some((u) => u._id === user._id);
+    return (
+      <button
+        key={user._id}
+        type="button"
+        onClick={opts.onClick}
+        className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+          opts.selectable && isSelected
+            ? "border-blue-200 bg-blue-50"
+            : "border-transparent hover:bg-slate-50"
+        }`}
+      >
+        <AvatarRender user={user} online={isOnline(user._id)} size="38px" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-semibold text-slate-900">{user.name || "Người dùng ẩn"}</div>
+          <div className="truncate text-xs text-slate-500">
+            {isOnline(user._id) ? (
+              <span className="font-medium text-emerald-600">Đang hoạt động</span>
+            ) : (
+              statusText(user._id) || user.email || "Không có email"
+            )}
+          </div>
+        </div>
+        {opts.selectable ? (
+          <span
+            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+              isSelected ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300"
+            }`}
+          >
+            {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
+          </span>
+        ) : (
+          <MessageCircle className="h-4 w-4 shrink-0 text-slate-300" />
+        )}
+      </button>
+    );
+  };
 
   return (
     <>
-      <style>{`
-        .zalo-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-        .zalo-scroll::-webkit-scrollbar-track { background: transparent; }
-        .zalo-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        .zalo-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-        .no-horizontal-scroll { overflow-x: hidden !important; }
-      `}</style>
-
-      <div style={{ display: "flex", height: "calc(100vh - 40px)", margin: "20px auto", maxWidth: "1400px", borderRadius: "12px", boxShadow: "0 8px 30px rgba(0,0,0,0.08)", overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif", backgroundColor: "#fff" }}>
-        
+      <div className="mx-auto flex h-[calc(100dvh-6rem)] max-w-[1400px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh-7rem)]">
         {/* ========================================================== */}
         {/* SIDEBAR BÊN TRÁI (DANH SÁCH CHAT) */}
         {/* ========================================================== */}
-        <div style={{ width: "340px", borderRight: "1px solid #e5e7eb", display: "flex", flexDirection: "column", backgroundColor: "#fff" }}>
-          <div style={{ padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #f1f5f9" }}>
-            <h2 style={{ margin: 0, fontSize: "22px", fontWeight: "700", color: "#0f172a" }}>Chats</h2>
-            <button onClick={() => { setChatMode("direct"); setShowNewChatModal(true); }} style={{ width: "36px", height: "36px", borderRadius: "50%", backgroundColor: "#f1f5f9", color: "#0f172a", border: "none", cursor: "pointer", fontSize: "22px", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.2s" }} title="Tạo trò chuyện mới">
-              +
-            </button>
+        <aside
+          className={`w-full shrink-0 flex-col border-r border-slate-200 bg-white md:flex md:w-[340px] ${
+            currentConversation ? "hidden" : "flex"
+          }`}
+        >
+          <div className="space-y-3 px-4 pb-3 pt-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold tracking-tight text-slate-900">Tin nhắn</h2>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className={`h-1.5 w-1.5 rounded-full ${socketConnected ? "bg-emerald-500" : "bg-slate-300"}`} />
+                  {socketConnected ? "Đang trực tuyến" : "Đang kết nối..."}
+                </p>
+              </div>
+              <button
+                onClick={() => { setChatMode("direct"); setShowNewChatModal(true); }}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-blue-600 text-white shadow-md shadow-blue-600/25 transition hover:scale-105 hover:bg-blue-700 active:scale-95"
+                title="Tạo trò chuyện mới"
+              >
+                <SquarePen className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={convSearch}
+                onChange={(e) => setConvSearch(e.target.value)}
+                placeholder="Tìm cuộc trò chuyện..."
+                className="h-10 w-full rounded-full border border-transparent bg-slate-100 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+              />
+            </div>
           </div>
 
-          <div className="zalo-scroll" style={{ flex: 1, overflowY: "auto", padding: "12px" }}>
+          <div className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
             {loading && conversations.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "20px", color: "#64748b" }}>Đang tải...</div>
-            ) : conversations.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "40px 20px", color: "#64748b" }}>
-                Chưa có tin nhắn nào.<br />
-                <button onClick={() => setShowNewChatModal(true)} style={{ marginTop: "16px", padding: "10px 20px", backgroundColor: "#0068ff", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" }}>Bắt đầu trò chuyện</button>
+              <div className="space-y-2 px-2 pt-2">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center gap-3 p-2">
+                    <div className="h-12 w-12 animate-pulse rounded-full bg-slate-100" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" />
+                      <div className="h-3 w-3/4 animate-pulse rounded bg-slate-100" />
+                    </div>
+                  </div>
+                ))}
               </div>
+            ) : conversations.length === 0 ? (
+              <div className="flex flex-col items-center px-6 py-12 text-center">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                  <MessageCircle className="h-8 w-8" />
+                </div>
+                <p className="text-sm font-medium text-slate-700">Chưa có tin nhắn nào</p>
+                <p className="mt-1 text-xs text-slate-500">Bắt đầu trò chuyện với đồng nghiệp ngay</p>
+                <button
+                  onClick={() => setShowNewChatModal(true)}
+                  className="mt-4 cursor-pointer rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700"
+                >
+                  Bắt đầu trò chuyện
+                </button>
+              </div>
+            ) : visibleConversations.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-slate-400">Không tìm thấy cuộc trò chuyện</p>
             ) : (
-              conversations.map((conv) => {
+              visibleConversations.map((conv) => {
                 const isActive = currentConversation?._id === conv._id;
                 const isGroup = conv.type !== "direct";
+                const unread = conv.unreadCount || 0;
                 return (
-                  <div key={conv._id} onClick={() => selectConversation(conv)} style={{ display: "flex", alignItems: "center", padding: "12px", marginBottom: "4px", backgroundColor: isActive ? "#e5efff" : "transparent", borderRadius: "12px", cursor: "pointer", transition: "background 0.2s" }}>
-                    <AvatarRender user={getConversationAvatarUser(conv)} size="48px" />
-                    <div style={{ flex: 1, minWidth: 0, marginLeft: "12px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "4px" }}>
-                        <div style={{ fontWeight: isActive ? "700" : "600", fontSize: "15px", color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{getConversationName(conv)}</div>
-                        {isGroup && <span style={{ fontSize: "10px", padding: "2px 6px", borderRadius: "10px", backgroundColor: "#e2e8f0", color: "#475569", flexShrink: 0 }}>Nhóm</span>}
+                  <button
+                    key={conv._id}
+                    type="button"
+                    onClick={() => selectConversation(conv)}
+                    className={`relative flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
+                      isActive ? "bg-blue-50" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    {isActive && <span className="absolute inset-y-3 left-0 w-1 rounded-r-full bg-blue-600" />}
+                    <AvatarRender
+                      user={getConversationAvatarUser(conv)}
+                      group={isGroup}
+                      name={getConversationName(conv)}
+                      online={!isGroup && isOnline(getConversationAvatarUser(conv)?._id)}
+                      size="48px"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`truncate text-[15px] ${isActive || unread ? "font-semibold text-slate-900" : "font-medium text-slate-800"}`}>
+                          {getConversationName(conv)}
+                        </span>
+                        {isGroup && (
+                          <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                            Nhóm
+                          </span>
+                        )}
                       </div>
-                      <div style={{ fontSize: "13px", color: conv.unreadCount ? "#0f172a" : "#64748b", fontWeight: conv.unreadCount ? "600" : "400", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      <div className={`mt-0.5 truncate text-[13px] ${unread ? "font-semibold text-slate-900" : "text-slate-500"}`}>
+                        {conv.lastMessageText && getLastSenderId(conv) === currentUser._id && (
+                          <span className="font-medium text-slate-600">Bạn: </span>
+                        )}
                         {conv.lastMessageText || "Chưa có tin nhắn"}
                       </div>
                     </div>
-                    {conv.unreadCount ? <div style={{ backgroundColor: "#ef4444", color: "white", borderRadius: "10px", padding: "2px 6px", fontSize: "11px", fontWeight: "bold", marginLeft: "10px" }}>{conv.unreadCount > 9 ? "9+" : conv.unreadCount}</div> : null}
-                  </div>
+                    {unread > 0 && (
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white shadow-sm">
+                        {unread > 9 ? "9+" : unread}
+                      </span>
+                    )}
+                  </button>
                 );
               })
             )}
           </div>
-        </div>
+        </aside>
 
         {/* ========================================================== */}
         {/* KHUNG CHAT BÊN PHẢI */}
         {/* ========================================================== */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", backgroundColor: "#e2e8f0" }}>
+        <section
+          className={`min-w-0 flex-1 flex-col bg-slate-50 md:flex ${currentConversation ? "flex" : "hidden"}`}
+        >
           {currentConversation ? (
             <>
               {/* Header Khung Chat */}
-              <div 
-                onClick={() => currentConversation.type !== "direct" && setShowGroupSettings(true)} 
-                style={{ padding: "16px 24px", backgroundColor: "#fff", borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", cursor: currentConversation.type !== "direct" ? "pointer" : "default" }}
-                title={currentConversation.type !== "direct" ? "Quản lý nhóm" : ""}
-              >
-                <AvatarRender user={getConversationAvatarUser(currentConversation)} size="42px" />
-                <div style={{ marginLeft: "12px", flex: 1 }}>
-                  <h3 style={{ margin: 0, fontSize: "17px", color: "#0f172a", display: "flex", alignItems: "center", gap: "8px" }}>
+              <div className="flex items-center gap-3 border-b border-slate-200 bg-white/90 px-3 py-3 backdrop-blur sm:px-5">
+                <button
+                  type="button"
+                  onClick={() => setCurrentConversation(null)}
+                  className={`${iconBtn} md:hidden`}
+                  title="Quay lại"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </button>
+                <AvatarRender
+                  user={getConversationAvatarUser(currentConversation)}
+                  group={currentConversation.type !== "direct"}
+                  name={getConversationName(currentConversation)}
+                  online={currentConversation.type === "direct" && isOnline(getConversationAvatarUser(currentConversation)?._id)}
+                  size="42px"
+                />
+                <div className="min-w-0 flex-1">
+                  <h3 className="truncate text-base font-semibold text-slate-900">
                     {getConversationName(currentConversation)}
-                    {currentConversation.type !== "direct" && <span style={{ fontSize: "14px", color: "#64748b", fontWeight: "normal" }}>⚙️</span>}
                   </h3>
-                  <div style={{ fontSize: "13px", color: "#64748b", marginTop: "2px" }}>
-                    {currentConversation.type === "direct" ? "Trò chuyện trực tiếp" : `${currentConversation.participants.length} thành viên`}
-                  </div>
+                  {currentConversation.type === "direct" ? (
+                    (() => {
+                      const otherId = getConversationAvatarUser(currentConversation)?._id;
+                      const online = isOnline(otherId);
+                      return (
+                        <p className={`truncate text-xs ${online ? "font-medium text-emerald-600" : "text-slate-500"}`}>
+                          {statusText(otherId) || "Trò chuyện trực tiếp"}
+                        </p>
+                      );
+                    })()
+                  ) : (
+                    <p className="truncate text-xs text-slate-500">
+                      {currentConversation.participants.length} thành viên
+                      {(() => {
+                        const n = currentConversation.participants.filter(
+                          (p) => p.user?._id !== currentUser._id && isOnline(p.user?._id)
+                        ).length;
+                        return n > 0 ? <span className="font-medium text-emerald-600"> · {n} đang hoạt động</span> : null;
+                      })()}
+                    </p>
+                  )}
                 </div>
+                {currentConversation.type !== "direct" && (
+                  <button
+                    type="button"
+                    onClick={() => setShowGroupSettings(true)}
+                    className="flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                    title="Quản lý nhóm"
+                  >
+                    <Settings className="h-4 w-4" />
+                    <span className="hidden sm:inline">Quản lý nhóm</span>
+                  </button>
+                )}
               </div>
 
               {/* Vùng hiển thị tin nhắn */}
-              <div className="zalo-scroll no-horizontal-scroll" style={{ flex: 1, overflowY: "auto", padding: "24px", display: "flex", flexDirection: "column" }}>
-                {messages.length === 0 ? (
-                  <div style={{ margin: "auto", textAlign: "center", color: "#64748b", backgroundColor: "rgba(255,255,255,0.6)", padding: "12px 24px", borderRadius: "20px", fontSize: "14px" }}>
-                    Hãy là người đầu tiên gửi tin nhắn!
+              <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 py-5 sm:px-6 [background-image:radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px]">
+                {loading && messages.length === 0 ? (
+                  <div className="m-auto flex items-center gap-2 text-sm text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Đang tải tin nhắn...
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="m-auto flex flex-col items-center text-center">
+                    <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">👋</div>
+                    <p className="rounded-full bg-white px-4 py-2 text-sm text-slate-500 shadow-sm">
+                      Hãy là người đầu tiên gửi tin nhắn!
+                    </p>
                   </div>
                 ) : (
-                  messages.map((msg) => {
+                  messages.map((msg, index) => {
                     const isOwn = msg.sender?._id === currentUser._id;
-                    
+                    const prev = messages[index - 1];
+                    const next = messages[index + 1];
+                    const newDay = !prev || !sameDay(prev.createdAt, msg.createdAt);
+                    const firstOfGroup = newDay || prev?.sender?._id !== msg.sender?._id;
+                    const lastOfGroup =
+                      !next || next.sender?._id !== msg.sender?._id || !sameDay(next.createdAt, msg.createdAt);
+                    const hasReactions = !!msg.reactions?.length && !msg.isDeleted;
+                    const hasAttachments = !!msg.attachments?.length && !msg.isDeleted;
+                    const myEmojis = new Set(
+                      (msg.reactions || []).filter((r) => idOf(r.user) === currentUser._id).map((r) => r.emoji)
+                    );
+                    const reactionGroups = REACTIONS.map((r) => r.emoji)
+                      .concat((msg.reactions || []).map((r) => r.emoji))
+                      .filter((e, i, arr) => arr.indexOf(e) === i)
+                      .map((emoji) => {
+                        const list = (msg.reactions || []).filter((r) => r.emoji === emoji);
+                        const names = list.map((r) => {
+                          const uid = idOf(r.user);
+                          if (uid === currentUser._id) return "Bạn";
+                          if (typeof r.user === "object" && r.user?.name) return r.user.name;
+                          return currentConversation.participants.find((p) => p.user?._id === uid)?.user?.name || "Ai đó";
+                        });
+                        return { emoji, count: list.length, mine: myEmojis.has(emoji), names };
+                      })
+                      .filter((g) => g.count > 0);
+                    const showSenderName = !isOwn && firstOfGroup && !msg.isDeleted && currentConversation.type !== "direct";
+
+                    // Bo góc kiểu Messenger: gom các tin liên tiếp của cùng 1 người
+                    const bubbleRadius = isOwn
+                      ? `rounded-2xl rounded-br-md ${firstOfGroup ? "" : "rounded-tr-md"}`
+                      : `rounded-2xl rounded-bl-md ${firstOfGroup ? "" : "rounded-tl-md"}`;
+
                     {/* Action Menu (Sửa/Xoá/Copy/React) */}
                     const actionMenu = !msg.isDeleted && (
-                      <div className="message-actions" style={{ display: "flex", alignItems: "center", gap: "2px", opacity: 0, transition: "opacity 0.2s", padding: "0 6px" }}>
-                         <button onClick={() => navigator.clipboard.writeText(msg.content)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px", padding: "4px" }} title="Sao chép text">📋</button>
-                         <div style={{ position: "relative", display: "flex" }}
-                              onMouseEnter={(e) => { const p = e.currentTarget.querySelector('.emoji-picker'); if (p) (p as HTMLElement).style.display = 'block'; }}
-                              onMouseLeave={(e) => { const p = e.currentTarget.querySelector('.emoji-picker'); if (p) (p as HTMLElement).style.display = 'none'; }}
-                         >
-                            <button style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "#64748b", display: "flex", alignItems: "center" }} title="Cảm xúc">
-                              😀
-                            </button>
-                            <div className="emoji-picker" style={{ display: "none", position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", paddingBottom: "8px", zIndex: 20 }}>
-                               <div style={{ backgroundColor: "#fff", padding: "6px", borderRadius: "20px", boxShadow: "0 4px 12px rgba(0,0,0,0.15)", display: "flex", gap: "4px" }}>
-                                 {["👍", "❤️", "😂", "😮", "😢"].map(emoji => (
-                                   <button key={emoji} onClick={() => addReaction(msg._id, emoji)} style={{ background: "none", border: "none", fontSize: "16px", cursor: "pointer", padding: "4px", transition: "transform 0.1s" }} onMouseDown={(e) => e.currentTarget.style.transform = "scale(0.9)"} onMouseUp={(e) => e.currentTarget.style.transform = "scale(1)"}>{emoji}</button>
-                                 ))}
-                               </div>
+                      <div className="flex items-center gap-0.5 self-center px-1 opacity-0 transition-opacity group-hover/msg:opacity-100">
+                        <div className="group/emoji relative">
+                          <button className={iconBtn} title="Bày tỏ cảm xúc">
+                            <SmilePlus className="h-4 w-4" />
+                          </button>
+                          <div className={`absolute bottom-full z-30 hidden pb-2 group-hover/emoji:block ${isOwn ? "right-0" : "left-0"}`}>
+                            <div className="flex items-center gap-0.5 rounded-full bg-white px-1.5 py-1 shadow-[0_8px_30px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/5 animate-in fade-in zoom-in-90 slide-in-from-bottom-2 duration-200">
+                              {REACTIONS.map(({ emoji, label }) => {
+                                const mine = myEmojis.has(emoji);
+                                return (
+                                  <button
+                                    key={emoji}
+                                    onClick={() => addReaction(msg._id, emoji)}
+                                    className={`group/r relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[26px] leading-none transition-all duration-200 ease-out hover:-translate-y-2 hover:scale-[1.35] active:scale-110 ${
+                                      mine ? "bg-blue-50 ring-2 ring-blue-200" : "hover:bg-transparent"
+                                    }`}
+                                    aria-label={label}
+                                  >
+                                    <span className="drop-shadow-sm">{emoji}</span>
+                                    <span className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-medium text-white opacity-0 transition-opacity group-hover/r:opacity-100">
+                                      {label}
+                                    </span>
+                                    {mine && <span className="absolute -bottom-0.5 h-1 w-1 rounded-full bg-blue-500" />}
+                                  </button>
+                                );
+                              })}
                             </div>
-                         </div>
-                         {isOwn && (
-                           <>
-                             <button onClick={() => { setEditingMessage(msg); setEditContent(msg.content); }} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px", padding: "4px" }} title="Sửa">✏️</button>
-                             <button onClick={() => deleteMessage(msg._id)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: "16px", padding: "4px" }} title="Thu hồi">🗑️</button>
-                           </>
-                         )}
+                          </div>
+                        </div>
+                        <button onClick={() => navigator.clipboard.writeText(msg.content)} className={iconBtn} title="Sao chép">
+                          <Copy className="h-4 w-4" />
+                        </button>
+                        {isOwn && (
+                          <>
+                            <button onClick={() => { setEditingMessage(msg); setEditContent(msg.content); }} className={iconBtn} title="Sửa">
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button onClick={() => deleteMessage(msg._id)} className={`${iconBtn} hover:bg-red-50 hover:text-red-600`} title="Thu hồi">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     );
 
                     return (
-                      <div key={msg._id} style={{ marginBottom: "20px", display: "flex", justifyContent: isOwn ? "flex-end" : "flex-start", alignItems: "flex-end" }}>
-                        {!isOwn && <AvatarRender user={msg.sender} size="32px" />}
-
-                        <div style={{ display: "flex", flexDirection: isOwn ? "row-reverse" : "row", alignItems: "center", maxWidth: "80%", marginLeft: !isOwn ? "8px" : "0" }}
-                             onMouseEnter={(e) => { const m = e.currentTarget.querySelector('.message-actions'); if (m) (m as HTMLElement).style.opacity = '1'; }}
-                             onMouseLeave={(e) => { const m = e.currentTarget.querySelector('.message-actions'); if (m) (m as HTMLElement).style.opacity = '0'; }}
-                        >
-                          <div style={{
-                            padding: "12px 16px", borderRadius: "16px",
-                            borderBottomRightRadius: isOwn ? "4px" : "16px",
-                            borderBottomLeftRadius: !isOwn ? "4px" : "16px",
-                            backgroundColor: msg.isDeleted ? "transparent" : (isOwn ? "#e5efff" : "#fff"),
-                            border: msg.isDeleted ? "1px solid #cbd5e1" : "none",
-                            color: msg.isDeleted ? "#94a3b8" : "#0f172a",
-                            boxShadow: msg.isDeleted ? "none" : "0 1px 2px rgba(0,0,0,0.05)",
-                            position: "relative", wordBreak: "break-word", whiteSpace: "pre-wrap",
-                          }}>
-                            {!isOwn && !msg.isDeleted && <div style={{ fontSize: "12px", color: "#64748b", marginBottom: "4px", fontWeight: "600" }}>{msg.sender?.name}</div>}
-                            
-                            {/* Render File/Ảnh Đính kèm */}
-                            {msg.attachments && msg.attachments.length > 0 && !msg.isDeleted && (
-                              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: msg.content ? "8px" : "0" }}>
-                                {msg.attachments.map((file, idx) => (
-                                  file.fileType === "image" ? 
-                                    <img key={idx} src={getAttachmentUrl(file.fileUrl)} alt="attachment" style={{ maxWidth: "250px", maxHeight: "250px", borderRadius: "8px", cursor: "pointer", objectFit: "cover", border: "1px solid #e2e8f0" }} onClick={() => window.open(getAttachmentUrl(file.fileUrl))} /> :
-                                    <a key={idx} href={getAttachmentUrl(file.fileUrl)} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", padding: "8px 12px", backgroundColor: isOwn ? "#dbeafe" : "#f1f5f9", borderRadius: "8px", textDecoration: "none", color: "#0068ff", fontSize: "13px", fontWeight: "600", border: "1px solid #bfdbfe" }}>
-                                      📄 {file.fileName}
-                                    </a>
-                                ))}
-                              </div>
-                            )}
-
-                            {/* Render Text */}
-                            {msg.content && <div style={{ fontStyle: msg.isDeleted ? "italic" : "normal", fontSize: "15px", lineHeight: "1.5" }}>{msg.content}</div>}
-                            
-                            {/* Render Reactions */}
-                            {msg.reactions && msg.reactions.length > 0 && !msg.isDeleted && (
-                              <div style={{ position: "absolute", bottom: "-12px", right: isOwn ? "auto" : "-10px", left: isOwn ? "-10px" : "auto", display: "flex", gap: "2px", backgroundColor: "#fff", padding: "2px 4px", borderRadius: "12px", boxShadow: "0 1px 3px rgba(0,0,0,0.1)", zIndex: 5 }}>
-                                {Array.from(new Set(msg.reactions.map(r => r.emoji))).map((emoji, idx) => <span key={idx} style={{ fontSize: "12px" }}>{emoji}</span>)}
-                                {msg.reactions.length > 1 && <span style={{ fontSize: "11px", color: "#64748b", marginLeft: "2px", fontWeight: "bold" }}>{msg.reactions.length}</span>}
-                              </div>
-                            )}
-                            
-                            <div style={{ fontSize: "11px", marginTop: "6px", color: msg.isDeleted ? "#cbd5e1" : "#94a3b8", textAlign: "right" }}>
-                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              {msg.isEdited && !msg.isDeleted && <span> (đã sửa)</span>}
-                            </div>
+                      <React.Fragment key={msg._id}>
+                        {newDay && (
+                          <div className="my-4 flex items-center justify-center">
+                            <span className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium capitalize text-slate-500 shadow-sm ring-1 ring-slate-200/70">
+                              {dayLabel(msg.createdAt)}
+                            </span>
                           </div>
-                          {actionMenu}
+                        )}
+
+                        <div
+                          className={`flex items-end gap-2 ${isOwn ? "justify-end" : "justify-start"} ${
+                            lastOfGroup ? (hasReactions ? "mb-6" : "mb-3") : hasReactions ? "mb-5" : "mb-0.5"
+                          }`}
+                        >
+                          {!isOwn && (
+                            <div className="w-8 shrink-0">
+                              {lastOfGroup && <AvatarRender user={msg.sender} online={isOnline(msg.sender?._id)} size="32px" />}
+                            </div>
+                          )}
+
+                          <div className={`group/msg flex max-w-[85%] items-center sm:max-w-[70%] ${isOwn ? "flex-row-reverse" : "flex-row"}`}>
+                            <div className="min-w-0">
+                              {showSenderName && (
+                                <div className="mb-1 ml-3 text-xs font-medium text-slate-500">{msg.sender?.name}</div>
+                              )}
+                              <div
+                                className={`relative whitespace-pre-wrap break-words px-3.5 py-2 ${bubbleRadius} ${
+                                  msg.isDeleted
+                                    ? "border border-dashed border-slate-300 bg-transparent text-slate-400"
+                                    : isOwn
+                                      ? "bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-sm shadow-blue-600/20"
+                                      : "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/60"
+                                }`}
+                              >
+                                {/* Render File/Ảnh Đính kèm */}
+                                {msg.attachments && msg.attachments.length > 0 && !msg.isDeleted && (
+                                  <div className={`flex flex-wrap gap-2 ${msg.content && !AUTO_ATTACHMENT_TEXTS.has(msg.content.trim()) ? "mb-2 mt-1" : "mt-1"}`}>
+                                    {msg.attachments.map((file, idx) =>
+                                      file.fileType === "image" ? (
+                                        <img
+                                          key={idx}
+                                          src={getAttachmentUrl(file.fileUrl)}
+                                          alt="attachment"
+                                          className="max-h-64 max-w-[240px] cursor-zoom-in rounded-xl object-cover ring-1 ring-black/5 transition hover:opacity-95"
+                                          onClick={() => window.open(getAttachmentUrl(file.fileUrl))}
+                                        />
+                                      ) : (
+                                        <a
+                                          key={idx}
+                                          href={getAttachmentUrl(file.fileUrl)}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className={`flex max-w-[260px] items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium no-underline transition ${
+                                            isOwn ? "bg-white/15 text-white hover:bg-white/25" : "bg-slate-50 text-blue-700 ring-1 ring-slate-200 hover:bg-slate-100"
+                                          }`}
+                                        >
+                                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isOwn ? "bg-white/20" : "bg-blue-100 text-blue-600"}`}>
+                                            <FileText className="h-4 w-4" />
+                                          </span>
+                                          <span className="truncate">{file.fileName}</span>
+                                        </a>
+                                      )
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Render Text */}
+                                {msg.content && !(hasAttachments && AUTO_ATTACHMENT_TEXTS.has(msg.content.trim())) && (
+                                  <span className={`text-[15px] leading-relaxed ${msg.isDeleted ? "italic" : ""}`}>{msg.content}</span>
+                                )}
+
+                                {/* Giờ gửi */}
+                                <span
+                                  className={`${
+                                    hasAttachments && (!msg.content || AUTO_ATTACHMENT_TEXTS.has(msg.content.trim()))
+                                      ? "mt-1 flex justify-end"
+                                      : "ml-2 inline-flex translate-y-0.5 align-bottom"
+                                  } items-center gap-1 whitespace-nowrap text-[10px] ${
+                                    msg.isDeleted ? "text-slate-300" : isOwn ? "text-blue-100" : "text-slate-400"
+                                  }`}
+                                >
+                                  {msg.isEdited && !msg.isDeleted && <span>đã sửa ·</span>}
+                                  {formatTime(msg.createdAt)}
+                                </span>
+
+                                {/* Render Reactions — mỗi cảm xúc 1 chip, bấm để bật/tắt */}
+                                {hasReactions && (
+                                  <div className={`absolute -bottom-4 z-[5] flex items-center gap-1 ${isOwn ? "right-3" : "left-3"}`}>
+                                    {reactionGroups.map((g) => (
+                                      <button
+                                        key={g.emoji}
+                                        onClick={() => addReaction(msg._id, g.emoji)}
+                                        title={`${g.names.join(", ")} đã bày tỏ ${g.emoji}`}
+                                        className={`flex h-6 cursor-pointer items-center gap-1 rounded-full px-1.5 shadow-sm ring-1 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md animate-in zoom-in-50 ${
+                                          g.mine
+                                            ? "bg-blue-50 text-blue-700 ring-blue-300"
+                                            : "bg-white text-slate-600 ring-slate-200"
+                                        }`}
+                                      >
+                                        <span className="text-[15px] leading-none">{g.emoji}</span>
+                                        {g.count > 1 && <span className="text-[11px] font-semibold tabular-nums">{g.count}</span>}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            {actionMenu}
+                          </div>
                         </div>
-                      </div>
+                      </React.Fragment>
                     );
                   })
                 )}
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Vùng xem trước file chuẩn bị gửi */}
-              {selectedFiles.length > 0 && (
-                <div style={{ padding: "12px 24px", backgroundColor: "#f8fafc", borderTop: "1px solid #e5e7eb", display: "flex", gap: "12px", overflowX: "auto" }} className="zalo-scroll">
-                  {selectedFiles.map((file, idx) => (
-                    <div key={idx} style={{ position: "relative", width: "64px", height: "64px", borderRadius: "8px", backgroundColor: "#e2e8f0", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", border: "1px solid #cbd5e1" }}>
-                      {file.type.startsWith("image/") ? (
-                        <img src={URL.createObjectURL(file)} alt="preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      ) : (
-                        <span style={{ fontSize: "20px", textAlign: "center", color: "#64748b" }}>📄<br/><span style={{fontSize: "8px"}}>{file.name.substring(0,6)}..</span></span>
-                      )}
-                      <button onClick={() => removeFile(idx)} style={{ position: "absolute", top: "2px", right: "2px", width: "18px", height: "18px", borderRadius: "50%", backgroundColor: "rgba(0,0,0,0.6)", color: "white", border: "none", fontSize: "10px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               {/* Thanh nhập liệu (Nhập Text, Đính kèm File, Gửi) */}
-              <div style={{ padding: "16px 24px", backgroundColor: "#fff", borderTop: "1px solid #e5e7eb", display: "flex", gap: "12px", alignItems: "center" }}>
-                <input type="file" multiple ref={fileInputRef} onChange={handleFileSelect} style={{ display: "none" }} accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" />
-                
-                <button onClick={() => fileInputRef.current?.click()} style={{ width: "40px", height: "40px", borderRadius: "50%", background: "#f1f5f9", border: "none", fontSize: "20px", cursor: "pointer", color: "#64748b", display: "flex", alignItems: "center", justifyContent: "center", transition: "all 0.2s" }} title="Đính kèm file/ảnh">
-                  📎
-                </button>
-                
-                <input
-                  type="text" value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyPress={(e) => e.key === "Enter" && sendMessage()}
-                  onPaste={handlePaste}
-                  placeholder="Nhập tin nhắn hoặc dán ảnh (Ctrl+V)..."
-                  style={{ flex: 1, padding: "14px 20px", backgroundColor: "#f1f5f9", border: "none", borderRadius: "24px", fontSize: "15px", outline: "none", color: "#0f172a" }}
-                  disabled={uploading}
-                />
-                
-                <button onClick={sendMessage} disabled={uploading || (!newMessage.trim() && selectedFiles.length === 0)} style={{ width: "48px", height: "48px", borderRadius: "50%", backgroundColor: (newMessage.trim() || selectedFiles.length > 0) && !uploading ? "#0068ff" : "#cbd5e1", color: "white", border: "none", cursor: (newMessage.trim() || selectedFiles.length > 0) && !uploading ? "pointer" : "default", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, transition: "background 0.2s" }}>
-                  {uploading ? <span style={{ fontSize: "12px", fontWeight: "bold" }}>...</span> : (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.01 21L23 12L2.01 3L2 10l15 2-15 2z" fill="currentColor"/></svg>
-                  )}
-                </button>
-              </div>
-            </>
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "#64748b", flexDirection: "column", gap: "16px" }}>
-              <div style={{ width: "120px", height: "120px", backgroundColor: "#f1f5f9", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "40px" }}>💬</div>
-              <div style={{ fontSize: "16px", fontWeight: "500" }}>Chọn một hội thoại để bắt đầu</div>
-            </div>
-          )}
-        </div>
-
-        {/* ========================================================== */}
-        {/* MODAL 1: TẠO CHAT / NHÓM MỚI */}
-        {/* ========================================================== */}
-        {showNewChatModal && (
-          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, backdropFilter: "blur(2px)" }} onClick={() => setShowNewChatModal(false)}>
-            <div style={{ backgroundColor: "white", borderRadius: "16px", width: "90%", maxWidth: "460px", maxHeight: "85vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ padding: "20px 24px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h3 style={{ margin: 0, fontSize: "18px", color: "#0f172a" }}>Tạo cuộc trò chuyện mới</h3>
-                <button onClick={() => setShowNewChatModal(false)} style={{ background: "none", border: "none", fontSize: "24px", cursor: "pointer", color: "#94a3b8" }}>✕</button>
-              </div>
-
-              {/* TABS LỰA CHỌN */}
-              <div style={{ display: "flex", borderBottom: "1px solid #e2e8f0" }}>
-                <button onClick={() => setChatMode("direct")} style={{ flex: 1, padding: "12px", background: "none", border: "none", borderBottom: chatMode === "direct" ? "2px solid #0068ff" : "2px solid transparent", color: chatMode === "direct" ? "#0068ff" : "#64748b", fontWeight: "600", cursor: "pointer", transition: "all 0.2s" }}>Chat 1-1</button>
-                <button onClick={() => setChatMode("group")} style={{ flex: 1, padding: "12px", background: "none", border: "none", borderBottom: chatMode === "group" ? "2px solid #0068ff" : "2px solid transparent", color: chatMode === "group" ? "#0068ff" : "#64748b", fontWeight: "600", cursor: "pointer", transition: "all 0.2s" }}>Tạo Nhóm</button>
-              </div>
-
-              <div className="zalo-scroll" style={{ padding: "24px", overflowY: "auto", flex: 1, display: "flex", flexDirection: "column" }}>
-                {chatMode === "group" && (
-                  <input type="text" placeholder="Tên nhóm (Tuỳ chọn)" value={groupName} onChange={(e) => setGroupName(e.target.value)} style={{ width: "100%", padding: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", marginBottom: "16px", fontSize: "14px", outline: "none" }} />
-                )}
-
-                <input type="text" placeholder="Tìm kiếm người dùng..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} style={{ width: "100%", padding: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", marginBottom: "16px", fontSize: "14px", outline: "none" }} />
-
-                {chatMode === "group" && selectedGroupUsers.length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "16px" }}>
-                    {selectedGroupUsers.map(u => (
-                      <div key={u._id} style={{ padding: "6px 12px", backgroundColor: "#e0f2fe", color: "#0369a1", borderRadius: "20px", fontSize: "12px", fontWeight: "500", display: "flex", alignItems: "center", gap: "6px" }}>
-                        {u.name} <button onClick={() => toggleSelectUserForGroup(u)} style={{ background: "none", border: "none", color: "#0369a1", cursor: "pointer", fontSize: "14px", padding: 0 }}>✕</button>
+              <div className="border-t border-slate-200 bg-white px-3 py-3 sm:px-5">
+                {/* Vùng xem trước file chuẩn bị gửi */}
+                {selectedFiles.length > 0 && (
+                  <div className="mb-3 flex gap-2.5 overflow-x-auto pb-1">
+                    {selectedFiles.map((file, idx) => (
+                      <div
+                        key={idx}
+                        className="group/file relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 ring-1 ring-slate-200"
+                      >
+                        {file.type.startsWith("image/") ? (
+                          <img src={URL.createObjectURL(file)} alt="preview" className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex flex-col items-center gap-0.5 px-1 text-slate-500">
+                            <FileText className="h-5 w-5" />
+                            <span className="w-full truncate text-[9px]">{file.name}</span>
+                          </div>
+                        )}
+                        <button
+                          onClick={() => removeFile(idx)}
+                          className="absolute right-1 top-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full bg-slate-900/70 text-white transition hover:bg-slate-900"
+                          title="Bỏ file"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </div>
                     ))}
                   </div>
                 )}
-                
-                <div className="zalo-scroll" style={{ flex: 1, overflowY: "auto", minHeight: "200px", maxHeight: "300px" }}>
-                  {filteredUsers.length === 0 ? (
-                    <div style={{ textAlign: "center", padding: "20px", color: "#94a3b8", fontSize: "14px" }}>Không tìm thấy người dùng</div>
-                  ) : (
-                    filteredUsers.map((user) => {
-                      const isSelected = selectedGroupUsers.some(u => u._id === user._id);
-                      return (
-                        <div key={user._id} onClick={() => chatMode === "direct" ? createDirectConversation(user._id) : toggleSelectUserForGroup(user)} style={{ padding: "12px", marginBottom: "8px", backgroundColor: isSelected ? "#f0fdf4" : "#f8fafc", borderRadius: "8px", cursor: "pointer", display: "flex", alignItems: "center", border: isSelected ? "1px solid #bbf7d0" : "1px solid transparent", transition: "all 0.2s" }}>
-                          {chatMode === "group" && <input type="checkbox" checked={isSelected} readOnly style={{ marginRight: "12px", width: "16px", height: "16px", cursor: "pointer" }} />}
-                          <AvatarRender user={user} size="36px" />
-                          <div style={{ marginLeft: "12px" }}>
-                            <div style={{ fontWeight: "600", color: "#0f172a", fontSize: "14px" }}>{user.name || "Người dùng ẩn"}</div>
-                            <div style={{ fontSize: "12px", color: "#64748b" }}>{user.email || "Không có email"}</div>
-                          </div>
-                        </div>
-                      )
-                    })
-                  )}
-                </div>
 
-                {chatMode === "group" && (
-                  <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid #f1f5f9" }}>
-                    <button onClick={createGroupConversation} disabled={selectedGroupUsers.length === 0} style={{ width: "100%", padding: "12px", backgroundColor: selectedGroupUsers.length > 0 ? "#0068ff" : "#cbd5e1", color: "white", border: "none", borderRadius: "8px", fontWeight: "600", cursor: selectedGroupUsers.length > 0 ? "pointer" : "default", transition: "background 0.2s" }}>
-                      Tạo nhóm ({selectedGroupUsers.length})
-                    </button>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <input type="file" multiple ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" />
+
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600"
+                    title="Đính kèm file/ảnh"
+                  >
+                    <Paperclip className="h-5 w-5" />
+                  </button>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="hidden h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-blue-50 hover:text-blue-600 sm:flex"
+                    title="Gửi ảnh"
+                  >
+                    <ImageIcon className="h-5 w-5" />
+                  </button>
+
+                  <input
+                    type="text"
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    onKeyPress={(e) => e.key === "Enter" && sendMessage()}
+                    onPaste={handlePaste}
+                    placeholder="Nhập tin nhắn hoặc dán ảnh (Ctrl+V)..."
+                    className="h-11 min-w-0 flex-1 rounded-full border border-transparent bg-slate-100 px-5 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-500/10 disabled:opacity-60"
+                    disabled={uploading}
+                  />
+
+                  <button
+                    onClick={sendMessage}
+                    disabled={!canSend}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-all ${
+                      canSend
+                        ? "cursor-pointer bg-blue-600 text-white shadow-md shadow-blue-600/30 hover:scale-105 hover:bg-blue-700 active:scale-95"
+                        : "cursor-default bg-slate-100 text-slate-400"
+                    }`}
+                    title="Gửi"
+                  >
+                    {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+              <div className="relative">
+                <div className="absolute inset-0 animate-pulse rounded-3xl bg-blue-200/50 blur-2xl" />
+                <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-xl shadow-blue-600/30">
+                  <MessagesSquare className="h-11 w-11" />
+                </div>
+              </div>
+              <div>
+                <p className="text-lg font-semibold text-slate-900">Chào mừng đến Messenger</p>
+                <p className="mt-1 text-sm text-slate-500">Chọn một hội thoại bên trái hoặc tạo cuộc trò chuyện mới</p>
+              </div>
+              <button
+                onClick={() => { setChatMode("direct"); setShowNewChatModal(true); }}
+                className="flex cursor-pointer items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-blue-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-blue-50"
+              >
+                <SquarePen className="h-4 w-4" /> Tin nhắn mới
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ========================================================== */}
+      {/* MODAL 1: TẠO CHAT / NHÓM MỚI */}
+      {/* ========================================================== */}
+      {showNewChatModal && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={() => setShowNewChatModal(false)}>
+          <div className="flex max-h-[85vh] w-full max-w-[460px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 pb-2 pt-5">
+              <h3 className="text-lg font-semibold text-slate-900">Cuộc trò chuyện mới</h3>
+              <button onClick={() => setShowNewChatModal(false)} className={iconBtn} title="Đóng">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* TABS LỰA CHỌN */}
+            <div className="px-6 pt-2">
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+                {([
+                  { mode: "direct", label: "Chat 1-1", icon: MessageCircle },
+                  { mode: "group", label: "Tạo nhóm", icon: UsersRound },
+                ] as const).map(({ mode, label, icon: Icon }) => (
+                  <button
+                    key={mode}
+                    onClick={() => setChatMode(mode)}
+                    className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition-all ${
+                      chatMode === mode ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
+              {chatMode === "group" && (
+                <input type="text" placeholder="Tên nhóm (tuỳ chọn)" value={groupName} onChange={(e) => setGroupName(e.target.value)} className={modalInput} />
+              )}
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input type="text" placeholder="Tìm theo tên hoặc email..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className={`${modalInput} pl-10`} />
+              </div>
+
+              {chatMode === "group" && selectedGroupUsers.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedGroupUsers.map((u) => (
+                    <span key={u._id} className="flex items-center gap-1.5 rounded-full bg-blue-50 py-1 pl-1 pr-2 text-xs font-medium text-blue-700 ring-1 ring-blue-100">
+                      <AvatarRender user={u} size="20px" />
+                      {u.name}
+                      <button onClick={() => toggleSelectUserForGroup(u)} className="cursor-pointer rounded-full p-0.5 hover:bg-blue-100">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="-mx-2 min-h-[200px] max-h-[300px] space-y-0.5 overflow-y-auto">
+                {filteredUsers.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-slate-400">Không tìm thấy người dùng</p>
+                ) : (
+                  filteredUsers.map((user) =>
+                    renderUserRow(user, {
+                      selectable: chatMode === "group",
+                      onClick: () => (chatMode === "direct" ? createDirectConversation(user._id) : toggleSelectUserForGroup(user)),
+                    })
+                  )
                 )}
               </div>
             </div>
-          </div>
-        )}
 
-        {/* ========================================================== */}
-        {/* MODAL 2: QUẢN LÝ NHÓM (CRUD MEMBERS) */}
-        {/* ========================================================== */}
-        {showGroupSettings && currentConversation && (
-          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }} onClick={() => setShowGroupSettings(false)}>
-            <div style={{ backgroundColor: "white", borderRadius: "16px", width: "90%", maxWidth: "400px", maxHeight: "80vh", display: "flex", flexDirection: "column", overflow: "hidden", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }} onClick={(e) => e.stopPropagation()}>
-              <div style={{ padding: "20px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <h3 style={{ margin: 0, fontSize: "18px" }}>Quản lý nhóm</h3>
-                <button onClick={() => setShowGroupSettings(false)} style={{ background: "none", border: "none", fontSize: "20px", cursor: "pointer", color: "#94a3b8" }}>✕</button>
-              </div>
-
-              <div className="zalo-scroll" style={{ padding: "20px", overflowY: "auto", flex: 1 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                  <div style={{ fontWeight: "600", color: "#334155" }}>Thành viên ({currentConversation.participants.length})</div>
-                  <button onClick={() => { setShowGroupSettings(false); setShowAddMemberModal(true); }} style={{ color: "#0068ff", background: "none", border: "none", fontWeight: "600", cursor: "pointer", padding: "4px 8px", backgroundColor: "#eff6ff", borderRadius: "6px" }}>+ Thêm</button>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  {currentConversation.participants.map(p => (
-                    <div key={p.user._id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px", borderRadius: "8px", backgroundColor: "#f8fafc" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                        <AvatarRender user={p.user} size="36px" />
-                        <div>
-                          <div style={{ fontSize: "14px", fontWeight: "600", color: "#0f172a" }}>{p.user.name} {p.user._id === currentUser._id && <span style={{color: "#64748b", fontWeight: "normal"}}>(Bạn)</span>}</div>
-                          <div style={{ fontSize: "12px", color: "#64748b" }}>{p.user.email}</div>
-                          {p.user._id === currentConversation.createdBy && <div style={{ fontSize: "11px", color: "#0068ff", fontWeight: "bold", marginTop: "2px" }}>Trưởng nhóm</div>}
-                        </div>
-                      </div>
-                      
-                      {p.user._id !== currentUser._id && (
-                        <button onClick={() => removeMemberFromGroup(p.user._id)} style={{ padding: "6px 10px", backgroundColor: "#fee2e2", color: "#ef4444", border: "none", borderRadius: "6px", fontSize: "12px", fontWeight: "600", cursor: "pointer" }}>
-                          Xoá
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={{ padding: "20px", borderTop: "1px solid #f1f5f9" }}>
-                <button onClick={deleteOrLeaveGroup} style={{ width: "100%", padding: "14px", backgroundColor: "#fef2f2", color: "#ef4444", border: "1px solid #fecaca", borderRadius: "8px", fontWeight: "bold", cursor: "pointer", transition: "all 0.2s" }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor="#fee2e2"} onMouseLeave={(e) => e.currentTarget.style.backgroundColor="#fef2f2"}>
-                   Rời / Giải tán nhóm
+            {chatMode === "group" && (
+              <div className="border-t border-slate-100 px-6 py-4">
+                <button
+                  onClick={createGroupConversation}
+                  disabled={selectedGroupUsers.length === 0}
+                  className="h-11 w-full cursor-pointer rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700 disabled:cursor-default disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                >
+                  Tạo nhóm ({selectedGroupUsers.length})
                 </button>
               </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================== */}
+      {/* MODAL 2: QUẢN LÝ NHÓM (CRUD MEMBERS) */}
+      {/* ========================================================== */}
+      {showGroupSettings && currentConversation && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={() => setShowGroupSettings(false)}>
+          <div className="flex max-h-[80vh] w-full max-w-[420px] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="relative flex flex-col items-center border-b border-slate-100 px-6 pb-5 pt-6 text-center">
+              <button onClick={() => setShowGroupSettings(false)} className={`${iconBtn} absolute right-4 top-4`} title="Đóng">
+                <X className="h-5 w-5" />
+              </button>
+              <AvatarRender group name={getConversationName(currentConversation)} size="64px" />
+              <h3 className="mt-3 text-lg font-semibold text-slate-900">{getConversationName(currentConversation)}</h3>
+              <p className="text-xs text-slate-500">{currentConversation.participants.length} thành viên</p>
             </div>
-          </div>
-        )}
 
-        {/* MODAL 2.1: THÊM MEMBER VÀO NHÓM */}
-        {showAddMemberModal && (
-          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100 }} onClick={() => setShowAddMemberModal(false)}>
-             <div style={{ backgroundColor: "white", borderRadius: "16px", padding: "24px", width: "90%", maxWidth: "400px", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }} onClick={(e) => e.stopPropagation()}>
-               <h3 style={{ marginTop: 0, marginBottom: "16px", color: "#0f172a" }}>Thêm thành viên</h3>
-               <input type="text" placeholder="Tìm kiếm user..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} style={{ width: "100%", padding: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", marginBottom: "16px", outline: "none", fontSize: "14px" }} />
-               
-               <div className="zalo-scroll" style={{ maxHeight: "250px", overflowY: "auto", marginBottom: "16px" }}>
-                 {filteredUsers.length === 0 ? (
-                   <div style={{ textAlign: "center", padding: "20px", color: "#94a3b8", fontSize: "14px" }}>Không có user phù hợp</div>
-                 ) : (
-                   filteredUsers.map(user => (
-                     <div key={user._id} onClick={() => toggleSelectUserForGroup(user)} style={{ display: "flex", alignItems: "center", padding: "10px", cursor: "pointer", backgroundColor: selectedGroupUsers.some(u => u._id === user._id) ? "#f0fdf4" : "transparent", borderRadius: "8px", marginBottom: "4px" }}>
-                       <input type="checkbox" checked={selectedGroupUsers.some(u => u._id === user._id)} readOnly style={{ marginRight: "12px", width: "16px", height: "16px" }} />
-                       <AvatarRender user={user} size="36px" />
-                       <div style={{ marginLeft: "12px", fontSize: "14px", fontWeight: "500", color: "#0f172a" }}>{user.name}</div>
-                     </div>
-                   ))
-                 )}
-               </div>
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              <div className="mb-2 flex items-center justify-between px-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Thành viên</span>
+                <button
+                  onClick={() => { setShowGroupSettings(false); setShowAddMemberModal(true); }}
+                  className="flex cursor-pointer items-center gap-1 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                >
+                  <UserPlus className="h-3.5 w-3.5" /> Thêm
+                </button>
+              </div>
 
-               <div style={{ display: "flex", gap: "12px" }}>
-                 <button onClick={() => setShowAddMemberModal(false)} style={{ flex: 1, padding: "12px", background: "#f1f5f9", color: "#334155", border: "none", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}>Hủy</button>
-                 <button onClick={addMembersToGroup} disabled={selectedGroupUsers.length === 0} style={{ flex: 1, padding: "12px", background: selectedGroupUsers.length > 0 ? "#0068ff" : "#cbd5e1", color: "white", border: "none", borderRadius: "8px", fontWeight: "600", cursor: selectedGroupUsers.length > 0 ? "pointer" : "default" }}>Xác nhận</button>
-               </div>
-             </div>
-          </div>
-        )}
-
-        {/* ========================================================== */}
-        {/* MODAL 3: SỬA TIN NHẮN */}
-        {/* ========================================================== */}
-        {editingMessage && (
-          <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, backdropFilter: "blur(2px)" }}>
-            <div style={{ backgroundColor: "white", borderRadius: "16px", padding: "24px", width: "90%", maxWidth: "460px", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1)" }}>
-              <h3 style={{ marginTop: 0, marginBottom: "16px", color: "#0f172a", fontSize: "18px" }}>Sửa tin nhắn</h3>
-              <textarea value={editContent} onChange={(e) => setEditContent(e.target.value)} style={{ width: "100%", padding: "12px", border: "1px solid #e2e8f0", borderRadius: "8px", marginBottom: "20px", minHeight: "100px", fontSize: "14px", outline: "none", resize: "none", fontFamily: "inherit" }} />
-              <div style={{ display: "flex", gap: "12px", justifyContent: "flex-end" }}>
-                <button onClick={() => setEditingMessage(null)} style={{ padding: "10px 16px", border: "1px solid #e2e8f0", background: "white", color: "#334155", borderRadius: "8px", cursor: "pointer", fontWeight: "600" }}>Hủy</button>
-                <button onClick={editMessage} style={{ padding: "10px 20px", backgroundColor: "#0068ff", color: "white", border: "none", borderRadius: "8px", cursor: "pointer", fontWeight: "600" }}>Lưu</button>
+              <div className="space-y-0.5">
+                {currentConversation.participants.map((p) => (
+                  <div key={p.user._id} className="group/member flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-slate-50">
+                    <AvatarRender user={p.user} online={isOnline(p.user._id)} size="38px" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 truncate text-sm font-semibold text-slate-900">
+                        {p.user.name}
+                        {p.user._id === currentUser._id && <span className="font-normal text-slate-500">(Bạn)</span>}
+                        {p.user._id === currentConversation.createdBy && (
+                          <span className="flex items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200">
+                            <Crown className="h-3 w-3" /> Trưởng nhóm
+                          </span>
+                        )}
+                      </div>
+                      <div className="truncate text-xs text-slate-500">
+                        {p.user._id === currentUser._id ? (
+                          p.user.email
+                        ) : isOnline(p.user._id) ? (
+                          <span className="font-medium text-emerald-600">Đang hoạt động</span>
+                        ) : (
+                          statusText(p.user._id) || p.user.email
+                        )}
+                      </div>
+                    </div>
+                    {p.user._id !== currentUser._id && (
+                      <button
+                        onClick={() => removeMemberFromGroup(p.user._id)}
+                        className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 opacity-70 transition hover:bg-red-50 hover:opacity-100"
+                      >
+                        Xoá
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
-          </div>
-        )}
 
-        {/* ERROR TOAST MÔ PHỎNG */}
-        {error && (
-          <div style={{ position: "fixed", bottom: "24px", left: "50%", transform: "translateX(-50%)", backgroundColor: "#ef4444", color: "white", padding: "12px 24px", borderRadius: "30px", zIndex: 2000, fontWeight: "500", boxShadow: "0 4px 12px rgba(239, 68, 68, 0.3)" }}>
-            {error}
+            <div className="flex gap-2 border-t border-slate-100 px-6 py-4">
+              <button
+                onClick={() => setShowGroupSettings(false)}
+                className="h-11 flex-1 cursor-pointer rounded-xl bg-slate-100 text-sm font-semibold text-slate-700 transition hover:bg-slate-200"
+              >
+                Đóng
+              </button>
+              <button
+                onClick={deleteOrLeaveGroup}
+                className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-red-50 text-sm font-semibold text-red-600 ring-1 ring-red-200 transition hover:bg-red-100"
+              >
+                <LogOut className="h-4 w-4" /> Rời / Giải tán
+              </button>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* MODAL 2.1: THÊM MEMBER VÀO NHÓM */}
+      {showAddMemberModal && (
+        <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onClick={() => setShowAddMemberModal(false)}>
+          <div className="w-full max-w-[420px] rounded-2xl bg-white p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-4 text-lg font-semibold text-slate-900">Thêm thành viên</h3>
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input type="text" placeholder="Tìm kiếm người dùng..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className={`${modalInput} pl-10`} />
+            </div>
+
+            <div className="-mx-2 mb-4 max-h-[260px] space-y-0.5 overflow-y-auto">
+              {filteredUsers.length === 0 ? (
+                <p className="py-8 text-center text-sm text-slate-400">Không có người dùng phù hợp</p>
+              ) : (
+                filteredUsers.map((user) => renderUserRow(user, { selectable: true, onClick: () => toggleSelectUserForGroup(user) }))
+              )}
+            </div>
+
+            <div className="flex gap-2">
+              <button onClick={() => setShowAddMemberModal(false)} className="h-11 flex-1 cursor-pointer rounded-xl bg-slate-100 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">
+                Hủy
+              </button>
+              <button
+                onClick={addMembersToGroup}
+                disabled={selectedGroupUsers.length === 0}
+                className="h-11 flex-1 cursor-pointer rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700 disabled:cursor-default disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+              >
+                Thêm ({selectedGroupUsers.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================== */}
+      {/* MODAL 3: SỬA TIN NHẮN */}
+      {/* ========================================================== */}
+      {editingMessage && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-slate-900">
+              <Pencil className="h-4 w-4 text-blue-600" /> Sửa tin nhắn
+            </h3>
+            <textarea
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+              autoFocus
+              className="mb-5 min-h-[110px] w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-900 outline-none transition focus:border-blue-400 focus:bg-white focus:ring-4 focus:ring-blue-500/10"
+            />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setEditingMessage(null)} className="h-10 cursor-pointer rounded-xl px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
+                Hủy
+              </button>
+              <button onClick={editMessage} className="h-10 cursor-pointer rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700">
+                Lưu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ERROR TOAST */}
+      {error && (
+        <div className="fixed bottom-6 left-1/2 z-[2000] flex -translate-x-1/2 items-center gap-2 rounded-full bg-red-600 px-5 py-3 text-sm font-medium text-white shadow-lg shadow-red-600/30">
+          <AlertCircle className="h-4 w-4" />
+          {error}
+          <button onClick={() => setError("")} className="ml-1 cursor-pointer rounded-full p-0.5 hover:bg-white/20" title="Đóng">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </>
   );
 };
