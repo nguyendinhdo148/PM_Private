@@ -241,7 +241,7 @@ const resetPasswordRequest = async (req, res) => {
       { expiresIn: "15m" },
     );
 
-    await Verification.create({
+    const resetVerification = await Verification.create({
       userId: user._id,
       token: resetPassWordToken,
       expiresAt: new Date(Date.now() + 15 * 60 * 1000), // 15 minutes
@@ -253,9 +253,11 @@ const resetPasswordRequest = async (req, res) => {
     const isEmailSent = await sendEmail(email, emailSubject, emailBody);
 
     if (!isEmailSent) {
+      // Gửi lỗi thì xoá token, để người dùng thử lại ngay (không bị kẹt "đã gửi link" 15 phút)
+      await Verification.findByIdAndDelete(resetVerification._id);
       return res
         .status(500)
-        .json({ message: "Failed to send reset password email" });
+        .json({ message: "Không gửi được email đặt lại mật khẩu. Vui lòng thử lại sau." });
     }
 
     res.status(200).json({ message: "Password reset link sent to your email" });
