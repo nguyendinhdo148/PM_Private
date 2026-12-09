@@ -6,13 +6,11 @@ import {
   MessageCircle,
   FolderKanban,
   Users,
-  ChevronRight,
   CheckCircle2,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router";
 import { fetchData, patchData, deleteData } from "@/lib/fetch-util";
-import { useAuth } from "@/provider/auth-context";
 import { useSocket } from "@/hooks/useSocket";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -68,7 +66,6 @@ export const NotificationDropdown = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const { user } = useAuth();
   const { socket } = useSocket();
 
   // Fetch notifications
@@ -251,11 +248,6 @@ export const NotificationDropdown = ({
       default:
         return <Bell className="h-5 w-5 text-gray-500" />;
     }
-  };
-
-  const getNotificationBg = (type: string, isRead: boolean) => {
-    if (!isRead) return "bg-gradient-to-r from-blue-50/80 to-transparent";
-    return "";
   };
 
   return (

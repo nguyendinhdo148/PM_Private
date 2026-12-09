@@ -1,5 +1,4 @@
 import type { Project } from "@/types";
-import { Button } from "../ui/button";
 import { NoDataFound } from "../no-data-found";
 import { ProjectCard } from "../project/project-card";
 import { getProjectProgress } from "@/lib";

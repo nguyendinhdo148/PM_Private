@@ -14,7 +14,6 @@ import {
   Volume2,
   X,
   XCircle,
-  TrendingUp,
   Award,
 } from "lucide-react";
 import { useAuth } from "@/provider/auth-context";
@@ -92,15 +91,6 @@ function getLevelStyle(level?: string) {
     pill: "bg-slate-100 text-slate-700 ring-1 ring-slate-200",
     gradient: "from-slate-500 to-slate-400",
   };
-}
-
-function speakChinese(text: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "zh-CN";
-  utterance.rate = 0.82;
-  window.speechSynthesis.speak(utterance);
 }
 
 export default function ChineseLearning() {

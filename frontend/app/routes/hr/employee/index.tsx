@@ -41,7 +41,6 @@ import {
   Network,
   ChevronDown,
   ChevronRight,
-  Users,
   GripVertical,
   Camera,
 } from "lucide-react";
@@ -1016,7 +1015,6 @@ function OrganizationChart({
   onEmployeeClick: (employee: Employee) => void;
   onManagerChange: (employee: Employee, managerId: string | null) => Promise<void>;
 }) {
-  const [showUnassigned, setShowUnassigned] = useState(true);
   const [savingDrop, setSavingDrop] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const chartRef = useRef<HTMLElement | null>(null);

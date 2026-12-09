@@ -2,7 +2,6 @@ import type { CreateTaskFormData } from "@/components/task/create-task-dialog";
 import { deleteData, fetchData, postData, updateData } from "@/lib/fetch-util";
 import type { TaskPriority, TaskStatus } from "@/types";
 import {
-  useIsFetching,
   useMutation,
   useQuery,
   useQueryClient,
@@ -237,9 +236,3 @@ export const useDeleteTaskMutation = () => {
   });
 };
 
-export const useGetMyTasksQuery = () => {
-  return useQuery({
-    queryKey: ["my-tasks", "user"],
-    queryFn: () => fetchData(`/tasks/my-tasks`),
-  });
-};

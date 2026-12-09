@@ -68,8 +68,6 @@ const DailyReport = () => {
 
   const editRowRef = useRef<HTMLTableRowElement>(null);
 
-  const [editingCell, setEditingCell] = useState<{ rowId: string; field: string } | null>(null);
-  const [editingCellValue, setEditingCellValue] = useState<string>("");
 
   const [monthlyExpenses, setMonthlyExpenses] = useState<MonthlyExpense>({
     rent: 0, electricity: 0, water: 0, internet: 0,
@@ -425,24 +423,6 @@ const DailyReport = () => {
     setTimeout(() => toast.remove(), 3500);
   };
 
-  const updateLocalRow = (rowId: string, field: keyof DailyRevenue, rawValue: any) => {
-    setData(prev => {
-      const newData = prev.map(item => {
-        if (item._id === rowId) {
-          let processedValue = rawValue;
-          if (typeof rawValue === 'string' && field !== 'date' && field !== 'note' && field !== 'dayOfWeek') {
-            processedValue = parseNumberFromString(rawValue);
-          }
-          const updated = { ...item, [field]: processedValue } as DailyRevenue;
-          const recalc = recalcTotals(updated);
-          return recalc;
-        }
-        return item;
-      });
-      return newData;
-    });
-  };
-
   const updateSessionField = (
     rowId: string,
     session: "lunch" | "dinner",
@@ -460,16 +440,6 @@ const DailyReport = () => {
       };
       return recalcTotals(updated);
     }));
-  };
-
-  const handleRevenueInput = (rowId: string, field: keyof DailyRevenue, rawValue: string) => {
-    const numValue = parseNumberFromString(rawValue);
-    updateLocalRow(rowId, field, numValue);
-  };
-
-  const handleNumberFieldInput = (rowId: string, field: keyof DailyRevenue, rawValue: string) => {
-    const numValue = parseNumberFromString(rawValue);
-    updateLocalRow(rowId, field, numValue);
   };
 
   const handleDeleteRow = async (id: string) => {
@@ -715,21 +685,6 @@ const DailyReport = () => {
     el.style.height = `${el.scrollHeight}px`;
   };
 
-  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, row: DailyRevenue) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      const target = e.target as HTMLTextAreaElement;
-      const start = target.selectionStart;
-      const end = target.selectionEnd;
-      const value = target.value;
-      const newValue = value.substring(0, start) + "\n" + value.substring(end);
-      target.value = newValue;
-      target.selectionStart = target.selectionEnd = start + 1;
-      updateLocalRow(row._id!, "note", newValue);
-      setTimeout(() => autoResizeTextarea(target), 0);
-    }
-  };
-
   const processedData = useMemo(() => {
     let filtered = [...data];
     if (search) {
@@ -751,7 +706,7 @@ const DailyReport = () => {
     const groupMap = new Map<string, any>();
 
     processedData.forEach((row) => {
-      const { year, month, day, weekNum } = getWeekInfo(row.date);
+      const { year, month, weekNum } = getWeekInfo(row.date);
       const groupKey = `${year}-${String(month).padStart(2, '0')}-W${weekNum}`;
 
       if (!groupMap.has(groupKey)) {
@@ -815,11 +770,6 @@ const DailyReport = () => {
       setWeekFilter(latestWeek);
     }
   }, [availableWeeks]);
-
-  const filteredGroupedData = useMemo(() => {
-    if (weekFilter === "all") return groupedData;
-    return groupedData.filter(g => g.key === weekFilter);
-  }, [groupedData, weekFilter]);
 
   const { totals, totalDays } = useMemo(() => {
     let days = 0;
@@ -984,80 +934,6 @@ const DailyReport = () => {
     : weekFilter;
 
   const hideCashColumns = isScreenshotMode;
-
-  const renderRevenueCell = (
-    row: DailyRevenue,
-    field: "foodRevenue" | "drinkRevenue" | "otherRevenue",
-    hasNewCols: boolean
-  ) => {
-    const isEditingThisCell =
-      editingCell?.rowId === row._id && editingCell?.field === field;
-
-    const rawValue = Number(row[field]) || 0;
-
-    const displayValue =
-      hasNewCols && rawValue > 0
-        ? formatCurrencyNoUnit(Math.round(rawValue * VAT_MULTIPLIER))
-        : "";
-
-    if (isScreenshotMode) {
-      return (
-        <TableCell
-          className="border border-slate-400 p-0.5 sm:p-1 whitespace-nowrap"
-          style={{ minWidth: "max-content" }}
-        >
-          <div className="w-full h-6 sm:h-7 flex items-center justify-end px-1 text-right text-[10px] sm:text-[13px] font-medium tabular-nums">
-            {displayValue || "0"}
-          </div>
-        </TableCell>
-      );
-    }
-
-    return (
-      <TableCell
-        className="border border-slate-400 p-0.5 sm:p-1 whitespace-nowrap"
-        style={{ width: 160, minWidth: 160 }}
-      >
-        {isEditingThisCell ? (
-          <Input
-            type="text"
-            autoFocus
-            value={editingCellValue}
-            onChange={(e) => setEditingCellValue(e.target.value)}
-            onBlur={() => {
-              if (row._id) {
-                handleRevenueInput(row._id, field, editingCellValue);
-              }
-              setEditingCell(null);
-              setEditingCellValue("");
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                (e.target as HTMLInputElement).blur();
-              } else if (e.key === "Escape") {
-                setEditingCell(null);
-                setEditingCellValue("");
-              }
-            }}
-            className="w-full h-6 sm:h-7 text-right border-transparent bg-transparent focus-visible:ring-emerald-500 text-[10px] sm:text-[13px] font-medium p-0.5 sm:p-1 tabular-nums"
-          />
-        ) : (
-          <div
-            onClick={() => {
-              if (!row._id) return;
-              setEditingId(row._id);
-              setEditingCell({ rowId: row._id, field });
-              setEditingCellValue(formatCurrencyNoUnit(rawValue) || "");
-            }}
-            className="w-full h-6 sm:h-7 flex items-center justify-end px-1 text-right text-[10px] sm:text-[13px] font-medium tabular-nums cursor-text hover:bg-slate-100 rounded whitespace-nowrap"
-          >
-            {displayValue}
-          </div>
-        )}
-      </TableCell>
-    );
-  };
 
   const renderExpenseCard = (
     field: keyof MonthlyExpense,

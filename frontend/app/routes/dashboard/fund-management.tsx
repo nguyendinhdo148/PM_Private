@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Wallet, ArrowDownRight, ArrowUpRight, HandCoins, Beer, PlusCircle, AlertCircle, X, Calendar, Edit, Trash2, Filter, ArrowDown, ArrowUp, Search, Plus } from "lucide-react";
+import { Wallet, ArrowDownRight, ArrowUpRight, HandCoins, Beer, AlertCircle, X, Edit, Trash2, ArrowDown, ArrowUp, Search, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { fetchData, updateData, postData, deleteData } from "@/lib/fetch-util";
 
 export interface ApiResponse<T = any> {

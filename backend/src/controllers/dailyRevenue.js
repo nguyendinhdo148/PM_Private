@@ -249,36 +249,3 @@ export const remove = async (req, res) => {
     return res.status(500).json({ success: false, message: error.message });
   }
 };
-// [DELETE] Xóa toàn bộ doanh thu của 1 tháng
-export const deleteByReportId = async (req, res) => {
-  try {
-    const { reportId } = req.params;
-
-    if (!reportId) {
-      return res.status(400).json({
-        success: false,
-        message: "reportId là bắt buộc!",
-      });
-    }
-
-    // Kiểm tra reportId có tồn tại không
-    const reportExists = await MonthlyReport.findById(reportId);
-    if (!reportExists) {
-      return res.status(404).json({
-        success: false,
-        message: "Không tìm thấy báo cáo tháng!",
-      });
-    }
-
-    // Xóa tất cả dailyrevenues của tháng này
-    const result = await DailyRevenue.deleteMany({ reportId: reportId });
-
-    return res.status(200).json({
-      success: true,
-      message: `Đã xóa ${result.deletedCount} bản ghi của tháng!`,
-      deletedCount: result.deletedCount,
-    });
-  } catch (error) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};

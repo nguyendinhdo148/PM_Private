@@ -2,7 +2,6 @@ import type {
   Employee,
   EmployeeForm,
   EmployeeStatus,
-  OrganizationLevel,
 } from "../types";
 
 import { STATUS_OPTIONS } from "../constants";

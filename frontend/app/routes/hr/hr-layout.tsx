@@ -4,19 +4,11 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/provider/auth-context";
 import type { Workspace } from "@/types";
 import {
-  BarChart3,
   CalendarCheck,
-  Calculator,
-  FileText,
-  Landmark,
   LayoutDashboard,
   LogOut,
-  MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
-  ShieldCheck,
-  Timer,
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";

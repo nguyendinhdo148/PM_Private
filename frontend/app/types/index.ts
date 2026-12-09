@@ -156,37 +156,3 @@ export interface Comment {
     fileSize?: number;
   }[];
 }
-
-export interface StatsCardProps {
-  totalProjects: number;
-  totalTasks: number;
-  totalProjectsInProgress: number;
-  totalTaskCompleted: number;
-  totalTaskToDo: number;
-  totalTaskInProgress: number;
-}
-
-export interface TaskTrendsData {
-  name: string;
-  completed: number;
-  inProgress: number;
-  todo: number;
-}
-
-export interface ProjectStatusData {
-  name: string;
-  count: number;
-  color: string;
-}
-
-export interface TaskPriorityData {
-  name: string;
-  count: number;
-  color: string;
-}
-
-export interface WorkspaceProductivityData {
-  name: string;
-  completed: number;
-  total: number;
-}

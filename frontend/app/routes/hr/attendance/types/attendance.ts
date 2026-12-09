@@ -290,10 +290,3 @@ export const getScheduleFromAttendance = (attendance?: Attendance): EmployeeSche
 export const CARD_CLASS = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 export const INPUT_CLASS =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
-// Thêm vào cuối file types/attendance.ts
-export const FILTER_WRAPPER = "flex flex-col gap-1.5";
-export const FILTER_LABEL =
-  "text-[11px] font-semibold uppercase tracking-wide text-slate-500";
-export const FIELD_ICON =
-  "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400";
-export const FIELD_WITH_ICON = "pl-9";

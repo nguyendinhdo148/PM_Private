@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Sparkles,
   Volume2,
-  XCircle,
 } from "lucide-react";
 import { pinyin as toPinyin } from "pinyin-pro";
 import { fetchData, patchData, postData } from "@/lib/fetch-util";

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select as SelectUI, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Trash2, Save, Users, Star, PlusCircle, FileText, AlertCircle, Camera } from "lucide-react";
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { fetchData, postData, updateData, deleteData } from "@/lib/fetch-util";
 import html2canvas from "html2canvas-pro";
 
@@ -54,7 +54,6 @@ export default function TipManagement() {
   const [newStaffName, setNewStaffName] = useState("");
   const [newStaffDept, setNewStaffDept] = useState<"FOH" | "BOH">("FOH");
 
-  const [deletedStaffMap, setDeletedStaffMap] = useState<Map<string, StaffMember>>(new Map());
 
   const captureRef = useRef<HTMLDivElement>(null);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -112,9 +111,6 @@ export default function TipManagement() {
           deductedDays: detail.deductedDays ?? 0,
           isDeleted: true,
         };
-        setDeletedStaffMap((prev) =>
-          new Map(prev).set(detail.employeeName, deletedStaff)
-        );
         return deletedStaff;
       }
     });
@@ -359,12 +355,6 @@ export default function TipManagement() {
       return;
     try {
       await deleteData(`/staff/${id}`);
-      const staffToDelete = masterStaff.find((s) => s._id === id);
-      if (staffToDelete) {
-        setDeletedStaffMap((prev) =>
-          new Map(prev).set(staffToDelete.name, { ...staffToDelete, isDeleted: true })
-        );
-      }
       setMasterStaff(
         masterStaff.map((s) => (s._id === id ? { ...s, isDeleted: true } : s))
       );

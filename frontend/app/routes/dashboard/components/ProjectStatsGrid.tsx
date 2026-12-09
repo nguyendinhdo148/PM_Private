@@ -1,4 +1,4 @@
-import { FolderTree, TrendingUp, Target, Users } from "lucide-react";
+import { TrendingUp, Target, Users } from "lucide-react";
 import { StatCard } from "./StatCard";
 import type { Task } from "@/types";
 

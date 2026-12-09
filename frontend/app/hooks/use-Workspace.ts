@@ -22,20 +22,6 @@ export const useGetWorkspaceQuery = (workspaceId: string) => {
   });
 };
 
-export const useGetWorkspaceStatsQuery = (workspaceId: string) => {
-  return useQuery({
-    queryKey: ["workspace", workspaceId, "stats"],
-    queryFn: async () => fetchData(`workspaces/${workspaceId}/stats`),
-  });
-};
-
-export const useGetWorkspaceDetailsQuery = (workspaceId: string) => {
-  return useQuery({
-    queryKey: ["workspace", workspaceId, "details"],
-    queryFn: async () => fetchData(`/workspaces/${workspaceId}`),
-  });
-};
-
 export const useInviteMemberMutation = () => {
   return useMutation({
     mutationFn: (data: { email: string; role: string; workspaceId: string }) =>

@@ -5,10 +5,7 @@ import { User } from "../models/user.js";
 
 const connectionCounts = new Map(); // userId -> số socket đang mở
 
-export const isOnline = (userId) => (connectionCounts.get(String(userId)) || 0) > 0;
-
-export const getOnlineUserIds = () =>
-  [...connectionCounts.entries()].filter(([, n]) => n > 0).map(([id]) => id);
+const isOnline = (userId) => (connectionCounts.get(String(userId)) || 0) > 0;
 
 export const registerPresence = (io, socket) => {
   const userId = String(socket.userId || "");

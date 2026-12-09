@@ -75,15 +75,6 @@ const parseCorrectIndex = (q: QuizQuestion): number => {
 };
 
 /**
- * So sánh đáp án an toàn (ép cả 2 về Number).
- */
-const isAnswerCorrect = (optionIndex: number, q: QuizQuestion): boolean => {
-  const correctIdx = parseCorrectIndex(q);
-  if (correctIdx < 0) return false;
-  return Number(optionIndex) === correctIdx;
-};
-
-/**
  * Tự sinh pinyin CHỈ khi chuỗi chủ yếu là chữ Hán (>= 50% ký tự).
  */
 const autoPinyin = (text?: string): string => {

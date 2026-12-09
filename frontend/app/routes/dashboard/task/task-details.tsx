@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from "react-router";
-import { useAchievedTaskMutation, useDeleteTaskMutation, useTaskByIdQuery, useWatchTaskMutation } from "@/hooks/use-task";
+import { useDeleteTaskMutation, useTaskByIdQuery, useWatchTaskMutation } from "@/hooks/use-task";
 import type { Project, Task } from "@/types";
 import { Loader } from "@/components/loader";
 import { useAuth } from "@/provider/auth-context";
@@ -39,7 +39,6 @@ const TaskDetails = () => {
     };
 
     const {mutate: watchTask, isPending: isWatching} = useWatchTaskMutation();
-    const {mutate: achievedTask, isPending: isAchieved} = useAchievedTaskMutation();
     const {mutate: deleteTask, isPending: isDeleting} = useDeleteTaskMutation();
 
     if (isLoading) {
@@ -79,17 +78,6 @@ const TaskDetails = () => {
             },
             onError: () => {
                 toast.error("Lỗi khi cập nhật trạng thái theo dõi");
-            }
-        });
-    }
-
-    const handleAchievedTask = () => {
-        achievedTask({ taskId: task._id }, {
-            onSuccess: () => {
-                toast.success("Đã cập nhật trạng thái lưu trữ");
-            },
-            onError: () => {
-                toast.error("Lỗi khi lưu trữ công nợ");
             }
         });
     }

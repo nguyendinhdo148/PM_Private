@@ -696,10 +696,6 @@ employeeSchema.index({
 });
 
 employeeSchema.index({
-  "workInfo.employeeCode": 1,
-});
-
-employeeSchema.index({
   status: 1,
 });
 

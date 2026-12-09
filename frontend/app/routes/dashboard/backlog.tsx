@@ -23,10 +23,6 @@ export default function BacklogPage() {
   const [filterFromDate, setFilterFromDate] = useState("");
   const [filterToDate, setFilterToDate] = useState("");
 
-  // States cho Form Tháng
-  const [isEditingMonth, setIsEditingMonth] = useState(false);
-  const [monthNote, setMonthNote] = useState("");
-
   // States cho Form Hóa đơn
   const [editId, setEditId] = useState<string | null>(null);
   const defaultForm = {
@@ -42,9 +38,7 @@ export default function BacklogPage() {
     try {
       const res: any = await fetchData(`/invoice-months/${selectedMonth}`);
       setMonthData(res);
-      setMonthNote(res.note);
       setInvoices(res.invoices || []);
-      setIsEditingMonth(false);
     } catch (error: any) {
       if (error.response?.status === 404) {
         setMonthData(null);
@@ -70,26 +64,6 @@ export default function BacklogPage() {
       fetchMonthData();
     } catch (error) {
       alert("Không thể tạo tháng này!");
-    }
-  };
-
-  const handleUpdateMonth = async () => {
-    try {
-      await updateData(`/invoice-months/${selectedMonth}`, { note: monthNote });
-      fetchMonthData();
-    } catch (error) {
-      alert("Lỗi cập nhật ghi chú tháng!");
-    }
-  };
-
-  const handleDeleteMonth = async () => {
-    if (window.confirm(`NGUY HIỂM: Bạn có chắc muốn xóa TOÀN BỘ dữ liệu tháng ${selectedMonth}? Tất cả hóa đơn sẽ bị xóa sạch!`)) {
-      try {
-        await deleteData(`/invoice-months/${selectedMonth}`);
-        fetchMonthData();
-      } catch (error) {
-        alert("Lỗi xóa tháng!");
-      }
     }
   };
 

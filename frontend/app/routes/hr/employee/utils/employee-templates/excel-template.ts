@@ -411,7 +411,6 @@ async function buildPersonalInfoFormSheet(
   const sheet = workbook.addWorksheet("02", { pageSetup: A4_PORTRAIT });
 
   const pi = employee.personalInfo;
-  const wi = employee.workInfo;
   const sb = employee.salaryAndBenefits;
 
   sheet.columns = [

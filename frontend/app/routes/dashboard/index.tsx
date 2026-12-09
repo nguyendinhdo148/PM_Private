@@ -1,12 +1,11 @@
-import React, { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { format } from "date-fns";
 import { useNavigate } from "react-router";
 import { 
   CheckCircle2, Clock, ArrowUpDown, Search, 
   DollarSign, Users, Receipt, ArrowUpRight, ArrowDownRight, 
   TrendingUp, CalendarDays, PieChart as PieChartIcon, 
-  X, Wallet, ChevronLeft, ChevronRight, Sparkles,
-  Award, Crown, Star, Medal
+  X, ChevronLeft, ChevronRight, Award, Crown, Medal
 } from "lucide-react";
 
 import { fetchData } from "@/lib/fetch-util";
@@ -210,7 +209,7 @@ const Dashboard = () => {
 
   // Custom active shape for pie chart - zoom effect
   const renderActiveShape = (props: any) => {
-    const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill, payload } = props;
+    const { cx, cy, innerRadius, outerRadius, startAngle, endAngle, fill } = props;
     
     return (
       <g>

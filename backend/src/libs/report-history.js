@@ -21,7 +21,7 @@ const TOTAL_FIELDS = {
   totalGross: "Tổng doanh thu",
 };
 
-export const EXPENSE_FIELDS = {
+const EXPENSE_FIELDS = {
   rent: "Mặt bằng",
   electricity: "Điện",
   water: "Nước",

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { fetchData, postData } from "@/lib/fetch-util";
 import { useAuth } from "@/provider/auth-context";
 import { useSocket } from "./useSocket";
-import { useLocation } from "react-router";
 
 interface Conversation {
   _id: string;

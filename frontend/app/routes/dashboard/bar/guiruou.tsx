@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select as SelectUI, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save, Search, RefreshCcw, Minus, Plus, Trash2, Edit3, User, FileText, Wine, Archive, PlusCircle, GlassWater, History, Clock, PieChart, AlertTriangle } from "lucide-react";
+import { Save, Search, RefreshCcw, Minus, Plus, Trash2, Edit3, User, Wine, Archive, PlusCircle, GlassWater, History, Clock, PieChart, AlertTriangle } from "lucide-react";
 
 const MOCK_BOTTLES = [
   "AUSTIN HOPE", "Ballantines 30", "BALVENIE 12", "BALVENIE 14", "BALVENIE 21",

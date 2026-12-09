@@ -1,5 +1,5 @@
 import express from "express";
-import optionalAuth from "../middleware/optional-auth.js";
+import { optionalAuth } from "../middleware/auth-middleware.js";
 import { create, getAll, getById, update, remove } from "../controllers/monthlyReport.js";
 
 const router = express.Router();

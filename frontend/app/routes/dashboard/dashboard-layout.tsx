@@ -1,6 +1,5 @@
 import { Header } from "@/components/layout/header";
 import { SidebarComponent } from "@/components/layout/sidebar-component";
-import { Button } from "@/components/ui/button";
 import CreateWorkspace from "@/components/workspace/create-workspace";
 import { fetchData } from "@/lib/fetch-util";
 import { useAuth } from "@/provider/auth-context";
@@ -8,7 +7,7 @@ import { PresenceProvider } from "@/provider/presence-context";
 import type { Workspace } from "@/types";
 import { Loader } from "lucide-react";
 import { useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
+import { Navigate, Outlet, useNavigate } from "react-router";
 
 export const clientLoader = async () => {
   try {
@@ -22,8 +21,7 @@ export const clientLoader = async () => {
 
 const DashboardLayout = () => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const { isAuthenticated, isLoading, hasRole } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const [isCreatingWorkspace, setIsCreatingWorkspace] = useState(false);
   const [currentWorkspace, setCurrentWorkspace] = useState<Workspace | null>(
     null,

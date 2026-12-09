@@ -65,15 +65,6 @@ export const projectSchema = z.object({
   tags: z.string().optional(),
 });
 
-export const taskSchema = z.object({
-  title: z.string().min(3, "Title must be at least 3 characters"),
-  description: z.string().optional(),
-  status: z.enum(["To do", "In Progress", "Done"]),
-  priority: z.enum(["High", "Medium", "Low"]),
-  dueDate: z.string().optional(),
-  assignees: z.array(z.string()).optional(),
-});
-
 export const createTaskSchema = z.object({
   title: z.string().min(1, "Task title is required"),
   description: z.string().optional(),

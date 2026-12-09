@@ -13,7 +13,7 @@ import { useGetWorkspacesQuery } from "@/hooks/use-Workspace";
 import type { Workspace } from "@/types";
 import { PlusCircle, Users } from "lucide-react";
 import { useState } from "react";
-import { Link, useLoaderData } from "react-router";
+import { Link } from "react-router";
 import { format } from "date-fns";
 import { Loader } from "@/components/loader";
 
