@@ -218,7 +218,7 @@ export default function HistoryPanel({
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex justify-end">
+    <div className="classic-theme fixed inset-0 z-[60] flex justify-end">
       <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px] animate-in fade-in" onClick={onClose} />
 
       <aside className="relative flex h-full w-full max-w-[480px] flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-300">

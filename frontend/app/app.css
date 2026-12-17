@@ -1,32 +1,40 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/palette.css";
+@import "./styles/classic-theme.css";
+@import "./styles/soft-ui.css";
+@import "./components/layout/shell/shell.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif,
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif,
     "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
 }
 
 html,
 body {
-  @apply bg-white dark:bg-gray-950;
+  background: var(--soft-canvas);
   /* App chỉ có giao diện sáng. Không theo dark mode của Windows, nếu không
      icon lịch của ô ngày/tháng bị vẽ màu trắng → "biến mất" trên nền trắng. */
   color-scheme: light;
 }
 
-/* Icon lịch của ô chọn ngày/tháng: rõ hơn, có con trỏ bấm */
-input::-webkit-calendar-picker-indicator {
-  cursor: pointer;
-  opacity: 0.6;
-  border-radius: 4px;
-  padding: 2px;
-  transition: opacity 0.15s, background-color 0.15s;
-}
-input::-webkit-calendar-picker-indicator:hover {
-  opacity: 1;
-  background-color: rgb(241 245 249);
+/* Icon lịch của ô chọn ngày/tháng: rõ hơn, có con trỏ bấm.
+   Nằm trong layer base để ô nào tự ẩn icon này (opacity-0) vẫn ẩn được. */
+@layer base {
+  input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.6;
+    border-radius: 4px;
+    padding: 2px;
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  input::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+    background-color: rgb(0 0 0 / 0.06);
+  }
 }
 
 @theme inline {
@@ -71,38 +79,38 @@ input::-webkit-calendar-picker-indicator:hover {
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --radius: 0.75rem;
+  --background: #f1ece3;
+  --foreground: #2a241c;
+  --card: #f5f1e9;
+  --card-foreground: #2a241c;
+  --popover: #f7f3ec;
+  --popover-foreground: #2a241c;
+  --primary: #8a6729;
+  --primary-foreground: #fffaf0;
+  --secondary: #e4ddd0;
+  --secondary-foreground: #342d24;
+  --muted: #e7e1d6;
+  --muted-foreground: #6a5f50;
+  --accent: #e7dfd0;
+  --accent-foreground: #2a241c;
+  --destructive: #a3333f;
+  --border: #d8cfbf;
+  --input: #d8cfbf;
+  --ring: #a27b34;
+  --chart-1: #b07f1f;
+  --chart-2: #1f74a3;
+  --chart-3: #a02c4c;
+  --chart-4: #3f9a5a;
+  --chart-5: #7d55b5;
+  --sidebar: #e4ded2;
+  --sidebar-foreground: #2a241c;
+  --sidebar-primary: #8a6729;
+  --sidebar-primary-foreground: #fffaf0;
+  --sidebar-accent: #e7e1d6;
+  --sidebar-accent-foreground: #2a241c;
+  --sidebar-border: #d8cfbf;
+  --sidebar-ring: #a27b34;
 }
 
 .dark {
@@ -144,28 +152,28 @@ input::-webkit-calendar-picker-indicator:hover {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply text-foreground antialiased;
   }
   ::selection {
-    @apply bg-blue-100 text-blue-900;
+    @apply bg-blue-200 text-blue-950;
   }
 }
 
 /* Thanh cuộn mảnh, gọn hơn */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(203 213 225) transparent;
+  scrollbar-color: rgb(180 160 120 / 0.6) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: rgb(203 213 225);
+  background: rgb(180 160 120 / 0.6);
   border-radius: 9999px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: rgb(148 163 184);
+  background: rgb(148 112 47 / 0.75);
 }
 *::-webkit-scrollbar-track {
   background: transparent;

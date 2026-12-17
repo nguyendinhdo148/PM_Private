@@ -101,11 +101,6 @@ export default [
     ),
 
     route(
-      "gui-ruou",
-      "routes/dashboard/bar/guiruou.tsx",
-    ),
-
-    route(
       "fund-management",
       "routes/dashboard/fund-management.tsx",
     ),

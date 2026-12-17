@@ -315,7 +315,7 @@ export default function BacklogPage() {
 
   // =================== RENDER GIAO DIỆN ===================
   return (
-    <div className="h-full overflow-auto bg-gray-50 p-6 text-sm">
+    <div className="h-full overflow-auto p-2 sm:p-4 text-sm">
       <div className="max-w-[1400px] mx-auto space-y-4">
         
         {/* HEADER & FILTER THÁNG */}

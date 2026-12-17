@@ -2,6 +2,7 @@
 // dùng chung cho mọi trang trong dashboard: header, chat, ...
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { fetchData } from "@/lib/fetch-util";
+import type { Socket } from "socket.io-client";
 import { useSocket } from "@/hooks/useSocket";
 import { useAuth } from "@/provider/auth-context";
 
@@ -15,6 +16,8 @@ export interface PresenceUser {
 }
 
 interface PresenceContextValue {
+  /** Kết nối dùng chung của khung trang (trò bắn tàu cũng dùng) */
+  socket: Socket | null;
   users: PresenceUser[];
   /** Người khác (không gồm mình), đang online xếp trước, rồi theo lần cuối hoạt động */
   others: PresenceUser[];
@@ -98,6 +101,7 @@ export const PresenceProvider = ({ children }: { children: React.ReactNode }) =>
       });
     const getPresence = (id?: string) => (id ? byId.get(id) : undefined);
     return {
+      socket,
       users,
       others,
       onlineCount: others.filter((u) => u.online).length,
@@ -109,12 +113,13 @@ export const PresenceProvider = ({ children }: { children: React.ReactNode }) =>
         return p.online ? "Đang hoạt động" : formatLastSeen(p.lastSeen, now);
       },
     };
-  }, [users, user?._id, now]);
+  }, [socket, users, user?._id, now]);
 
   return <PresenceContext.Provider value={value}>{children}</PresenceContext.Provider>;
 };
 
 const EMPTY: PresenceContextValue = {
+  socket: null,
   users: [],
   others: [],
   onlineCount: 0,

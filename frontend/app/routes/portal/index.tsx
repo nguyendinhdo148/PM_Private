@@ -1,6 +1,5 @@
-import { Header } from "@/components/layout/header";
+import { HeaderActions } from "@/components/layout/header-actions";
 import { fetchData } from "@/lib/fetch-util";
-import type { Workspace } from "@/types";
 import {
   ArrowRight,
   BarChart3,
@@ -27,7 +26,6 @@ const modules = [
       "Quản lý công nợ, doanh thu, tips, hoa hồng rượu, quỹ và các nghiệp vụ vận hành.",
     icon: BarChart3,
     path: "/dashboard",
-    theme: "default",
     ctaLabel: "Truy cập hệ thống",
   },
   {
@@ -36,7 +34,6 @@ const modules = [
       "Quản lý phòng ban, hồ sơ nhân sự, hợp đồng và các nghiệp vụ quản lý nhân sự.",
     icon: Users,
     path: "/hr",
-    theme: "default",
     ctaLabel: "Truy cập hệ thống",
   },
   {
@@ -45,33 +42,36 @@ const modules = [
       "Học ngoại ngữ, quản lý bài học, luyện nghe, phát âm và theo dõi tiến độ học tập.",
     icon: GraduationCap,
     path: "/training",
-    theme: "training",
     ctaLabel: "Vào trung tâm đào tạo",
   },
 ];
 
 export default function Portal() {
-  const handleWorkspaceSelected = (workspace: Workspace) => {
-    console.log("Workspace selected:", workspace);
-  };
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <Header
-        selectedWorkspace={null}
-        onWorkspaceSelected={handleWorkspaceSelected}
-        onCreateWorkspace={() => {}}
-      />
+    <div className="min-h-screen">
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 pt-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="soft-raised-sm flex size-12 shrink-0 overflow-hidden rounded-full p-1">
+            <img
+              src="/logo/logotab2.jpg"
+              alt=""
+              className="h-full w-full rounded-full object-contain mix-blend-multiply"
+            />
+          </span>
+          <span className="truncate font-serif text-2xl font-bold text-slate-900">MaximSaigon</span>
+        </div>
+        <HeaderActions />
+      </header>
 
       <main className="mx-auto max-w-7xl px-6 py-12">
         {/* Welcome */}
         <section className="mb-10">
-          <div className="mb-4 flex items-center gap-2 text-sm font-medium text-slate-500">
+          <div className="lux-eyebrow mb-4 flex items-center gap-2">
             <Building2 className="h-4 w-4" />
             <span>TRUNG TÂM HỆ THỐNG</span>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          <h1 className="font-serif text-4xl font-bold text-slate-900 sm:text-5xl">
             Chào mừng bạn trở lại
             <span className="ml-2">👋</span>
           </h1>
@@ -93,33 +93,16 @@ export default function Portal() {
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             {modules.map((module) => {
               const Icon = module.icon;
-              const isTraining = module.theme === "training";
 
               return (
                 // 👇 Cả card là 1 Link → bấm chỗ nào cũng đi
                 <Link
                   key={module.title}
                   to={module.path}
-                  className={`group relative overflow-hidden rounded-2xl border bg-white p-7 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
-                    isTraining
-                      ? "border-indigo-200 hover:border-indigo-300"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
+                  className="soft-raised group relative overflow-hidden rounded-3xl p-7 transition-transform duration-300 hover:-translate-y-1"
                 >
-                  <div
-                    className={`pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full transition-transform duration-500 group-hover:scale-125 ${
-                      isTraining ? "bg-indigo-50" : "bg-slate-50"
-                    }`}
-                  />
-
                   <div className="relative">
-                    <div
-                      className={`mb-6 flex h-14 w-14 items-center justify-center rounded-xl transition-colors duration-200 ${
-                        isTraining
-                          ? "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white"
-                          : "bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white"
-                      }`}
-                    >
+                    <div className="soft-inset mb-6 flex h-14 w-14 items-center justify-center rounded-full text-blue-600">
                       <Icon className="h-7 w-7" />
                     </div>
 
@@ -133,13 +116,7 @@ export default function Portal() {
 
                     {/* Không dùng <Link> nữa, chỉ hiện "nút giả" để giữ giao diện */}
                     <div className="mt-7">
-                      <span
-                        className={`inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold text-white transition ${
-                          isTraining
-                            ? "bg-indigo-600 group-hover:bg-indigo-700"
-                            : "bg-slate-900 group-hover:bg-slate-800"
-                        }`}
-                      >
+                      <span className="soft-primary inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold">
                         {module.ctaLabel}
                         <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                       </span>

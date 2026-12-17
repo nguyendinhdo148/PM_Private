@@ -1,8 +1,7 @@
-import { Header } from "@/components/layout/header";
+import { ClassicHeader, useClassicTheme } from "@/components/layout/classic-header";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/provider/auth-context";
-import type { Workspace } from "@/types";
 import {
   BookOpen,
   Languages,
@@ -33,6 +32,7 @@ const trainingMenuItems = [
 const STORAGE_KEY = "training-sidebar-collapsed";
 
 const TrainingLayout = () => {
+  useClassicTheme();
   const { isAuthenticated, isLoading, user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState<boolean>(false);
 
@@ -205,13 +205,7 @@ const TrainingLayout = () => {
 
       {/* MAIN */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <Header
-          selectedWorkspace={null}
-          onWorkspaceSelected={(workspace: Workspace) => {
-            console.log("Workspace selected:", workspace);
-          }}
-          onCreateWorkspace={() => {}}
-        />
+        <ClassicHeader />
 
         <main className="flex-1 overflow-y-auto">
           <div className="w-full px-4 py-6 sm:px-6 lg:px-8">

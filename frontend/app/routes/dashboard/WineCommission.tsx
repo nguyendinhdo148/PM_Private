@@ -519,7 +519,7 @@ export default function WineCommissionPage() {
   };
 
   return (
-    <div className="h-full overflow-auto bg-slate-50 p-2 sm:p-6 text-sm font-sans">
+    <div className="h-full overflow-auto p-2 sm:p-4 text-sm font-sans">
       <div className="w-full max-w-[1400px] mx-auto space-y-3 pb-4">
 
         {/* TOP HEADER */}

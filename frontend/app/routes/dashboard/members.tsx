@@ -376,7 +376,7 @@ export default function TipManagement() {
   const bohStaff = activeStaffList.filter((s) => s.department === "BOH");
 
   return (
-    <div className="h-full overflow-auto bg-gradient-to-br from-slate-50 via-white to-blue-50/30 p-2 sm:p-3 text-sm">
+    <div className="h-full overflow-auto p-2 sm:p-3 text-sm">
       <div className="max-w-[1600px] mx-auto space-y-3 pb-6">
         {/* HEADER */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-3 rounded-xl shadow-sm border border-slate-200">

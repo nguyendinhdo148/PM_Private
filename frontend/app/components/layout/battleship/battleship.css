@@ -1,0 +1,23 @@
+/* Chuyển động của bàn bắn tàu */
+.fleet-panel { animation: fleet-in 0.28s var(--soft-ease) both; }
+@keyframes fleet-in { from { opacity: 0; transform: translateY(14px) scale(0.975); } to { opacity: 1; transform: none; } }
+
+.fleet-wave { animation: fleet-wave 9s linear infinite; }
+@keyframes fleet-wave { to { transform: translateX(80px); } }
+
+.fleet-land { animation: fleet-land 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+@keyframes fleet-land { from { opacity: 0; transform: scale(2.4); } to { opacity: 1; transform: none; } }
+
+.fleet-ring { animation: fleet-ring 1.5s ease-out 2 both; }
+@keyframes fleet-ring { from { opacity: 0.9; transform: scale(0.3); } to { opacity: 0; transform: scale(1.7); } }
+
+.fleet-glow { animation: fleet-glow 1.6s ease-in-out infinite alternate; }
+@keyframes fleet-glow { from { opacity: 0.65; transform: scale(0.9); } to { opacity: 1; transform: scale(1.08); } }
+
+.fleet-sink > * { animation: fleet-sink 0.7s ease-out both; }
+@keyframes fleet-sink { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fleet-panel, .fleet-wave, .fleet-land, .fleet-ring, .fleet-glow, .fleet-sink > * { animation: none; }
+  .fleet-ring { opacity: 0; }
+}

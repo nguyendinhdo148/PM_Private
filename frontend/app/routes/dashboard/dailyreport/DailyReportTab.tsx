@@ -17,6 +17,7 @@ import {
   sessionGross,
   sessionPreTax,
   sessionAvg,
+  SHOW_DAILY_EXPENSES,
 } from "./utils";
 
 // Tab "Báo cáo theo ngày": ô Tổng | Trưa/Tối, hàm tính dữ liệu và giao diện của tab.
@@ -589,96 +590,100 @@ export default function DailyReportTab(props: DailyReportTabProps) {
               </Table>
             </div>
 
-            <div className="space-y-2 pt-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base sm:text-lg font-bold text-slate-800">Định phí ngày</h2>
-                {savingExpense && (
-                  <span className="text-xs text-slate-500 flex items-center gap-1">
-                    <Loader2 className="w-3 h-3 animate-spin" /> Đang lưu...
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {renderExpenseCard("rent", "Mặt bằng")}
-                {renderExpenseCard("electricity", "Điện")}
-                {renderExpenseCard("water", "Nước")}
-                {renderExpenseCard("internet", "Internet")}
-                {renderExpenseCard("telephone", "Điện thoại")}
-                {renderExpenseCard("garbage", "Rác")}
-                {renderExpenseCard("employeeSalary", "Lương nhân viên")}
-
-                <Card className="border-amber-200 bg-amber-50/50 shadow-sm w-auto inline-flex h-fit self-start">
-                  <CardContent className="px-3 py-1 flex items-center justify-between gap-3 min-w-[200px]">
-                    <span className="text-sm sm:text-base font-medium text-amber-700 whitespace-nowrap">
-                      Khác
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <span className="text-base sm:text-lg font-bold text-amber-700 whitespace-nowrap tabular-nums">
-                        {formatCurrency(monthlyExpenses.otherExpense) || "0 ₫"}
+            {SHOW_DAILY_EXPENSES && (
+              <>
+                <div className="space-y-2 pt-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-800">Định phí ngày</h2>
+                    {savingExpense && (
+                      <span className="text-xs text-slate-500 flex items-center gap-1">
+                        <Loader2 className="w-3 h-3 animate-spin" /> Đang lưu...
                       </span>
-                      <Input
-                        type="text"
-                        placeholder="+"
-                        value={otherExpenseInput}
-                        onChange={(e) => setOtherExpenseInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleOtherExpenseAdd();
-                          }
-                        }}
-                        className="w-16 sm:w-20 h-5 sm:h-6 text-[10px] sm:text-[12px] text-right border-amber-300 focus-visible:ring-amber-500 p-0.5 tabular-nums"
-                      />
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={handleOtherExpenseAdd}
-                        disabled={savingExpense}
-                        className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 hover:bg-amber-100 p-0 flex-shrink-0"
-                        title="Cộng dồn vào chi phí Khác"
-                      >
-                        {savingExpense ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {renderExpenseCard("rent", "Mặt bằng")}
+                    {renderExpenseCard("electricity", "Điện")}
+                    {renderExpenseCard("water", "Nước")}
+                    {renderExpenseCard("internet", "Internet")}
+                    {renderExpenseCard("telephone", "Điện thoại")}
+                    {renderExpenseCard("garbage", "Rác")}
+                    {renderExpenseCard("employeeSalary", "Lương nhân viên")}
 
-            <div className="flex flex-wrap gap-1.5">
-              <Card className="border-emerald-200 bg-emerald-50/50 shadow-sm w-auto inline-flex h-fit self-start">
-                <CardContent className="px-2 py-0 flex items-center justify-between gap-3">
-                  <span className="text-sm sm:text-base font-medium text-emerald-700 whitespace-nowrap">
-                    Tổng định phí ngày
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-emerald-700 whitespace-nowrap tabular-nums">
-                    {formatCurrency(totalExpense) || "0 ₫"}
-                  </span>
-                </CardContent>
-              </Card>
+                    <Card className="border-amber-200 bg-amber-50/50 shadow-sm w-auto inline-flex h-fit self-start">
+                      <CardContent className="px-3 py-1 flex items-center justify-between gap-3 min-w-[200px]">
+                        <span className="text-sm sm:text-base font-medium text-amber-700 whitespace-nowrap">
+                          Khác
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <span className="text-base sm:text-lg font-bold text-amber-700 whitespace-nowrap tabular-nums">
+                            {formatCurrency(monthlyExpenses.otherExpense) || "0 ₫"}
+                          </span>
+                          <Input
+                            type="text"
+                            placeholder="+"
+                            value={otherExpenseInput}
+                            onChange={(e) => setOtherExpenseInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleOtherExpenseAdd();
+                              }
+                            }}
+                            className="w-16 sm:w-20 h-5 sm:h-6 text-[10px] sm:text-[12px] text-right border-amber-300 focus-visible:ring-amber-500 p-0.5 tabular-nums"
+                          />
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={handleOtherExpenseAdd}
+                            disabled={savingExpense}
+                            className="h-5 w-5 sm:h-6 sm:w-6 text-amber-600 hover:bg-amber-100 p-0 flex-shrink-0"
+                            title="Cộng dồn vào chi phí Khác"
+                          >
+                            {savingExpense ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
 
-              <Card className="border-emerald-300 bg-emerald-50/50 shadow-sm w-auto inline-flex h-fit self-start">
-                <CardContent className="px-2 py-0 flex items-center justify-between gap-3">
-                  <span className="text-sm sm:text-base font-medium text-emerald-700 whitespace-nowrap">
-                    Tổng định phí tháng ({reportDays} ngày)
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-emerald-700 whitespace-nowrap tabular-nums">
-                    {formatCurrency(totalExpenseActual) || "0 ₫"}
-                  </span>
-                </CardContent>
-              </Card>
+                <div className="flex flex-wrap gap-1.5">
+                  <Card className="border-emerald-200 bg-emerald-50/50 shadow-sm w-auto inline-flex h-fit self-start">
+                    <CardContent className="px-2 py-0 flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-medium text-emerald-700 whitespace-nowrap">
+                        Tổng định phí ngày
+                      </span>
+                      <span className="text-base sm:text-lg font-bold text-emerald-700 whitespace-nowrap tabular-nums">
+                        {formatCurrency(totalExpense) || "0 ₫"}
+                      </span>
+                    </CardContent>
+                  </Card>
 
-              <Card className="border-emerald-200 bg-emerald-50/50 shadow-sm w-auto inline-flex h-fit self-start">
-                <CardContent className="px-2 py-0 flex items-center justify-between gap-3">
-                  <span className="text-sm sm:text-base font-medium text-emerald-700 whitespace-nowrap">
-                    Tổng DT trước thuế ({reportDays} ngày)
-                  </span>
-                  <span className="text-base sm:text-lg font-bold text-emerald-700 whitespace-nowrap tabular-nums">
-                    {formatCurrency(totals.preTax) || "0 ₫"}
-                  </span>
-                </CardContent>
-              </Card>
-            </div>
+                  <Card className="border-emerald-300 bg-emerald-50/50 shadow-sm w-auto inline-flex h-fit self-start">
+                    <CardContent className="px-2 py-0 flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-medium text-emerald-700 whitespace-nowrap">
+                        Tổng định phí tháng ({reportDays} ngày)
+                      </span>
+                      <span className="text-base sm:text-lg font-bold text-emerald-700 whitespace-nowrap tabular-nums">
+                        {formatCurrency(totalExpenseActual) || "0 ₫"}
+                      </span>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="border-emerald-200 bg-emerald-50/50 shadow-sm w-auto inline-flex h-fit self-start">
+                    <CardContent className="px-2 py-0 flex items-center justify-between gap-3">
+                      <span className="text-sm sm:text-base font-medium text-emerald-700 whitespace-nowrap">
+                        Tổng DT trước thuế ({reportDays} ngày)
+                      </span>
+                      <span className="text-base sm:text-lg font-bold text-emerald-700 whitespace-nowrap tabular-nums">
+                        {formatCurrency(totals.preTax) || "0 ₫"}
+                      </span>
+                    </CardContent>
+                  </Card>
+                </div>
+              </>
+            )}
 
             <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs leading-5 text-blue-800">
               <strong>Lưu ý:</strong> "DT trước thuế" là doanh thu gốc (chưa VAT). Cột "tháng" là tổng toàn bộ các ngày đã nhập trong tháng. Mỗi ô dữ liệu hiển thị: <strong>Tổng (bên trái)</strong> và <em>Trưa (trên), Tối (dưới) (bên phải)</em>.

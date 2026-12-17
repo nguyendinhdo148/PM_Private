@@ -1032,7 +1032,7 @@ export default function CancelReportPage() {
   };
 
   return (
-    <div className="h-full overflow-auto bg-slate-50 p-2 sm:p-6 text-sm font-sans">
+    <div className="h-full overflow-auto p-2 sm:p-4 text-sm font-sans">
       <div className="max-w-[1400px] mx-auto space-y-4 pb-10">
         
         {/* TOP HEADER */}

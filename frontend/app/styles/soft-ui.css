@@ -1,0 +1,140 @@
+/* "Soft UI" theo trang quản trị FUGU: nền kem ấm, điểm vàng gold, khối nổi / chìm
+   với một nguồn sáng từ góc trên bên trái.
+   Các quy tắc dưới đây nằm ngoài @layer nên thắng class Tailwind đi kèm; tất cả đều
+   bỏ qua .classic-theme để trang Chi Tiết Báo Cáo Tháng giữ nguyên. */
+:root {
+  --soft-canvas: #e6e0d4;
+  --soft-surface: #eee9e0;
+  --soft-well: #e4ded2;
+  --soft-hover: #e7e1d6;
+  --soft-face-light: #f7f3ec;
+  --soft-face-shade: #ebe5da;
+  --soft-recess-light: #eee9e0;
+  --soft-recess-shade: #e0d9cc;
+  --soft-edge-light: #fffdf9;
+  --soft-edge-shade: #c6bba8;
+  --soft-rim: #e1d9cb;
+  --soft-ink: #2a241c;
+  --soft-muted: #6a5f50;
+  --soft-bevel: #d3c9b9;
+  --soft-shade: #5b462849;
+  --soft-overlay-shade: #2c210f54;
+  --soft-highlight: #ffffffe0;
+  --soft-accent: #94702f;
+  --soft-accent-deep: #745522;
+  --soft-focus: #a27b34;
+
+  --soft-raised-bg:
+    linear-gradient(148deg, var(--soft-face-light), var(--soft-face-shade)) padding-box,
+    linear-gradient(to bottom right, var(--soft-edge-light) 12%, var(--soft-rim) 54%, var(--soft-edge-shade) 94%) border-box;
+  --soft-recessed-bg:
+    linear-gradient(148deg, var(--soft-recess-shade), var(--soft-recess-light)) padding-box,
+    linear-gradient(to bottom right, var(--soft-edge-shade) 6%, var(--soft-rim) 46%, var(--soft-edge-light) 88%) border-box;
+  --soft-primary-bg:
+    linear-gradient(148deg, var(--soft-accent), var(--soft-accent-deep)) padding-box,
+    linear-gradient(to bottom right, #cbb58f 12%, var(--soft-accent) 54%, #4b3716 94%) border-box;
+  --soft-frame-shadow: 11px 13px 24px -7px var(--soft-shade), -9px -9px 20px -6px var(--soft-highlight);
+  --soft-card-shadow: 6px 8px 13px -5px var(--soft-shade), -4px -4px 11px -5px var(--soft-highlight);
+  --soft-button-shadow: 3px 4px 6px -2px var(--soft-shade), -2px -2px 5px -1px var(--soft-highlight);
+  --soft-button-hover: 4px 6px 8px -2px var(--soft-shade), -2px -2px 6px -1px var(--soft-highlight);
+  --soft-inset-shadow: inset 3px 4px 6px -2px var(--soft-shade), inset -2px -2px 5px -1px var(--soft-highlight);
+  --soft-well-shadow: inset 6px 7px 12px -3px var(--soft-shade), inset -5px -5px 11px -2px var(--soft-highlight);
+  --soft-popover-shadow: 12px 20px 40px -12px var(--soft-overlay-shade);
+  --soft-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- Mặt phẳng dùng trực tiếp bằng class ---------- */
+.soft-raised { border: 1px solid transparent; background: var(--soft-raised-bg); box-shadow: var(--soft-card-shadow); }
+.soft-raised-sm { border: 1px solid transparent; background: var(--soft-raised-bg); box-shadow: var(--soft-button-shadow); }
+.soft-inset { border: 1px solid transparent; background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
+.soft-well { border: 1px solid transparent; background: var(--soft-recessed-bg); box-shadow: var(--soft-well-shadow); }
+.soft-primary { border: 1px solid transparent; color: #fffaf0; background: var(--soft-primary-bg); box-shadow: var(--soft-button-shadow); }
+
+.soft-press { transition: box-shadow 0.16s ease, scale 0.16s var(--soft-ease), color 0.16s; }
+.soft-press:hover { box-shadow: var(--soft-button-hover); }
+.soft-press:active,
+.soft-press[aria-expanded="true"] { scale: 0.97; background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
+
+.lux-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.28em; color: var(--soft-accent); }
+
+/* ---------- Thẻ ---------- */
+:is(
+  [data-slot="card"]:is(.bg-card, .bg-white),
+  :is(div, section, article, form, aside, a).border.bg-white[class*="rounded"]:is(.border-slate-200, .border-gray-200, .border-slate-100, .border-gray-100)
+):not(.rounded-full, .classic-theme *) {
+  border-color: transparent;
+  background: var(--soft-raised-bg);
+  box-shadow: var(--soft-card-shadow);
+}
+
+/* ---------- Nút ---------- */
+[data-slot="button"]:not(.rounded-full, .classic-theme *) { border-radius: 12px; }
+
+:is(button, a, [data-slot="button"]):is(.bg-primary, .bg-blue-600, .bg-indigo-600, .bg-violet-600, .bg-slate-900):not(.classic-theme *) {
+  border: 1px solid transparent;
+  color: #fffaf0;
+  background: var(--soft-primary-bg);
+  box-shadow: var(--soft-button-shadow);
+  transition: box-shadow 0.16s ease, scale 0.16s var(--soft-ease), filter 0.16s;
+}
+:is(button, a, [data-slot="button"]):is(.bg-primary, .bg-blue-600, .bg-indigo-600, .bg-violet-600, .bg-slate-900):not(:disabled, .classic-theme *):hover {
+  filter: brightness(1.08);
+  box-shadow: var(--soft-button-hover);
+}
+
+:is([data-slot="button"][data-variant="outline"].bg-background, button.border.bg-white):not(.classic-theme *) {
+  border-color: transparent;
+  background: var(--soft-raised-bg);
+  box-shadow: var(--soft-button-shadow);
+  transition: box-shadow 0.16s ease, scale 0.16s var(--soft-ease), color 0.16s;
+}
+:is([data-slot="button"][data-variant="outline"].bg-background, button.border.bg-white):not(:disabled, .classic-theme *):hover {
+  box-shadow: var(--soft-button-hover);
+}
+:is([data-slot="button"]:not([data-variant="ghost"], [data-variant="link"]), button.border.bg-white, button.bg-blue-600, button.bg-indigo-600, button.bg-slate-900):not(:disabled, .classic-theme *):active { scale: 0.97; }
+
+/* ---------- Ô nhập: rãnh chìm ---------- */
+:is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"],
+  input.border, select.border, textarea.border
+):not([type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"], .border-0, .border-none, .classic-theme *) {
+  border-color: transparent;
+  background: var(--soft-recessed-bg);
+  box-shadow: var(--soft-inset-shadow);
+}
+:is(
+  [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"],
+  input.border, select.border, textarea.border
+):not([type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"], .border-0, .border-none, .classic-theme *):focus {
+  border-color: var(--soft-focus);
+  box-shadow: var(--soft-inset-shadow), 0 0 0 2px color-mix(in srgb, var(--soft-focus) 22%, transparent);
+  outline: none;
+}
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"])[aria-invalid="true"]:not(.classic-theme *) { border-color: var(--destructive); }
+:is(input[type="checkbox"], input[type="radio"]):not(.classic-theme *) { accent-color: var(--soft-accent); }
+
+/* ---------- Tab ---------- */
+[role="tablist"].bg-muted:not(.classic-theme *) { border: 1px solid transparent; background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
+[role="tablist"].bg-muted:not(.classic-theme *) > [role="tab"][data-state="active"] { color: var(--soft-accent); background: var(--soft-raised-bg); box-shadow: var(--soft-button-shadow); }
+
+/* ---------- Hộp thoại & menu nổi ---------- */
+[data-slot="dialog-overlay"]:not(.classic-theme *) { background: var(--soft-overlay-shade); backdrop-filter: blur(3px); }
+[data-slot="dialog-content"]:not(.classic-theme, .classic-theme *) {
+  border-color: transparent;
+  border-radius: 24px;
+  background: var(--soft-raised-bg);
+  box-shadow: var(--soft-popover-shadow);
+}
+:is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"], [data-slot="select-content"]):not(.classic-theme, .classic-theme *) {
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--soft-raised-bg);
+  box-shadow: var(--soft-popover-shadow);
+}
+:is([data-slot="dropdown-menu-item"], [data-slot="select-item"]):not(.classic-theme *) { border-radius: 10px; }
+
+[data-sonner-toaster] { --border-radius: 16px; font-family: var(--font-sans) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .soft-press { transition: none; }
+}

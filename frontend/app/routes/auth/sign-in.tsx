@@ -58,32 +58,29 @@ const SignIn = () => {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center px-4 
-      bg-gradient-to-br from-slate-50 via-white to-slate-100"
+      className="min-h-screen flex items-center justify-center px-4"
     >
-      {/* Background blur effect */}
-      <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/5 to-purple-500/5 blur-3xl pointer-events-none" />
 
-      <Card className="relative w-full max-w-md shadow-2xl border border-border/50 backdrop-blur-sm">
+      <Card className="relative w-full max-w-md border rounded-[28px]">
         {/* Logo + Brand */}
         <div className="flex items-center justify-center gap-3 mt-6">
           {/* Logo MaximSaigon */}
-          <div className="size-10 rounded-xl overflow-hidden bg-white flex items-center justify-center">
+          <div className="soft-raised-sm size-14 rounded-full overflow-hidden p-1.5 flex items-center justify-center">
             <img
               src="/logo/logotab2.jpg"
               alt="MaximSaigon"
-              className="w-full h-full object-contain"
+              className="w-full h-full rounded-full object-contain mix-blend-multiply"
             />
           </div>
 
           {/* Brand */}
-          <span className="text-2xl font-bold tracking-wide text-black">
+          <span className="font-serif text-3xl font-bold text-slate-900">
             MaximSaigon
           </span>
         </div>
 
         <CardHeader className="text-center space-y-2">
-          <CardTitle className="text-2xl font-bold">
+          <CardTitle className="text-2xl font-bold tracking-tight">
             Welcome back
           </CardTitle>
 
@@ -109,7 +106,7 @@ const SignIn = () => {
                       <Input
                         type="email"
                         placeholder="email@example.com"
-                        className="h-11 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-11"
                         {...field}
                       />
                     </FormControl>
@@ -139,7 +136,7 @@ const SignIn = () => {
                       <Input
                         type="password"
                         placeholder="********"
-                        className="h-11 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-11"
                         {...field}
                       />
                     </FormControl>

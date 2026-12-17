@@ -1,10 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Plus, Trash2, List, Download, CalendarDays,
   ChevronLeft, ChevronRight, Loader2, Send, Copy, Check, FileSpreadsheet,
-  Filter, Wallet, Receipt, ReceiptText, Users, Coins, TrendingUp, TrendingDown,
+  ChevronDown, Wallet, Receipt, ReceiptText, Users, Coins, TrendingUp, TrendingDown,
   BarChart3, ArrowUpRight, ArrowDownRight, ArrowRight, CreditCard, Lightbulb,
   Sparkles, History, PieChart as PieChartIcon, type LucideIcon,
 } from "lucide-react";
@@ -12,10 +13,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchData, postData, deleteData } from "@/lib/fetch-util";
 import * as XLSX from "xlsx";
-import {
-  Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
-  Area, AreaChart, Legend, ComposedChart, PieChart, Pie, Cell,
-} from "recharts";
+import { ChartEmpty, SoftAreaChart, SoftBarChart, SoftDonut, SoftMeter, chartColor, compactMoney } from "@/components/ui/soft-charts";
 
 // ============================================================
 // TYPES
@@ -94,6 +92,31 @@ const formatCurrency = (val: number) => {
   if (!val) return "0";
   return new Intl.NumberFormat("vi-VN").format(val);
 };
+
+const sumReports = (list: MonthlyReport[]) => {
+  const total = {
+    totalGross: 0, preTaxRevenue: 0, guestCount: 0, billCount: 0, daysCount: 0,
+    foodRevenue: 0, drinkRevenue: 0, otherRevenue: 0,
+    cash: 0, transfer: 0, card: 0, debt: 0, founderPoints: 0, totalExpense: 0,
+  };
+  for (const report of list) {
+    for (const key of Object.keys(total) as (keyof typeof total)[]) total[key] += Number(report[key]) || 0;
+  }
+  return total;
+};
+
+const monthLabel = (monthKey: string) => `Tháng ${monthKey.split("-")[1]}/${monthKey.split("-")[0]}`;
+const quarterOf = (monthKey: string) => Math.ceil(Number(monthKey.split("-")[1]) / 3);
+
+/** % thay đổi so với tháng trước; null khi tháng trước không có số để so */
+const changeOf = (now: number, before?: number) => (before ? ((now - before) / Math.abs(before)) * 100 : null);
+
+/** Các tháng sẽ nằm trong file Excel */
+interface ExportScope {
+  label: string;
+  fileTag: string;
+  match: (monthKey: string) => boolean;
+}
 
 // Cache enrich trong memory — tránh refetch khi quay lại trang
 const enrichCache = new Map<string, { data: MonthlyReport; ts: number }>();
@@ -200,68 +223,33 @@ function formatInline(text: string): React.ReactNode {
 }
 
 const ChartBlock = React.memo(function ChartBlock({ spec }: { spec: ChartSpec }) {
-  const colors = ["#0f172a", "#3b82f6", "#8b5cf6", "#10b981", "#f59e0b"];
-
   if (!spec.data || spec.data.length === 0) return null;
-
-  if (spec.type === "pie") {
-    return (
-      <div className="rounded-lg border border-slate-200 bg-white p-3 my-3">
-        {spec.title && (
-          <p className="text-xs font-semibold text-slate-600 mb-2">{spec.title}</p>
-        )}
-        <div className="h-[260px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie data={spec.data} dataKey="value" nameKey="name" innerRadius={50} outerRadius={85} paddingAngle={2}>
-                {spec.data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}
-              </Pie>
-              <Tooltip formatter={(v: any) => Number(v).toLocaleString("vi-VN") + " đ"} />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    );
-  }
-
-  if (spec.type === "line") {
-    return (
-      <div className="rounded-lg border border-slate-200 bg-white p-3 my-3">
-        {spec.title && (
-          <p className="text-xs font-semibold text-slate-600 mb-2">{spec.title}</p>
-        )}
-        <div className="h-[260px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={spec.data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}M`} tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v: any) => Number(v).toLocaleString("vi-VN") + " đ"} />
-              <Area type="monotone" dataKey="value" stroke="#0f172a" fill="#0f172a" fillOpacity={0.15} strokeWidth={2} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    );
-  }
+  const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-3 my-3">
-      {spec.title && (
-        <p className="text-xs font-semibold text-slate-600 mb-2">{spec.title}</p>
+    <div className="soft-raised-sm my-3 rounded-2xl p-4">
+      {spec.title && <p className="mb-3 text-sm font-semibold text-slate-900">{spec.title}</p>}
+      {spec.type === "pie" ? (
+        <div className="flex flex-wrap items-center justify-center gap-5">
+          <SoftDonut className="mx-0" label="Tổng" data={spec.data.map((d, i) => ({ ...d, color: chartColor(i) }))} />
+          <div className="space-y-2 text-sm">
+            {spec.data.map((d, i) => (
+              <p key={d.name} className="flex items-center gap-2 text-slate-700">
+                <span className="size-2.5 rounded-full" style={{ background: chartColor(i) }} />
+                {d.name}
+                <b className="ml-auto pl-4 tabular-nums text-slate-900">{compactMoney(d.value)}</b>
+              </p>
+            ))}
+          </div>
+        </div>
+      ) : spec.type === "line" ? (
+        <SoftAreaChart
+          className="h-[260px]" data={spec.data} format={money} axisFormat={compactMoney}
+          series={[{ key: "value", name: "Giá trị", color: chartColor(0) }]}
+        />
+      ) : (
+        <SoftBarChart className="h-[260px]" data={spec.data} seriesName="Giá trị" format={money} />
       )}
-      <div className="h-[260px]">
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={spec.data} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-            <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} />
-            <YAxis tickFormatter={(v) => `${(v / 1_000_000).toFixed(0)}M`} tick={{ fontSize: 11, fill: "#6b7280" }} axisLine={false} tickLine={false} />
-            <Tooltip formatter={(v: any) => Number(v).toLocaleString("vi-VN") + " đ"} />
-            <Bar dataKey="value" fill="#0f172a" radius={[4, 4, 0, 0]} maxBarSize={48} />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
     </div>
   );
 });
@@ -406,6 +394,9 @@ const Panel = ({
   </section>
 );
 
+const MONTH_STEP =
+  "soft-raised-sm soft-press flex size-8 cursor-pointer items-center justify-center rounded-full text-slate-700 disabled:pointer-events-none disabled:opacity-40";
+
 const KPI_TONES = {
   sky: "bg-sky-50 text-sky-600",
   blue: "bg-blue-50 text-blue-600",
@@ -414,20 +405,40 @@ const KPI_TONES = {
   rose: "bg-rose-50 text-rose-600",
 } as const;
 
+/** Mức tăng giảm so với tháng trước. Chi phí thì tăng là xấu (inverse). */
+const Delta = ({ change, inverse = false }: { change: number | null; inverse?: boolean }) => {
+  if (change === null) return <span className="text-xs font-medium text-slate-500">—</span>;
+  const flat = Math.abs(change) < 0.05;
+  const good = inverse ? change < 0 : change > 0;
+  const Icon = change > 0 ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={`inline-flex items-center gap-0.5 whitespace-nowrap text-xs font-bold tabular-nums ${flat ? "text-slate-500" : good ? "text-emerald-600" : "text-red-600"}`}>
+      {!flat && <Icon className="size-3.5" />}
+      {change > 0 && !flat ? "+" : ""}{change.toFixed(1)}%
+    </span>
+  );
+};
+
 const KpiCard = ({
   label,
   value,
   sub,
   icon: Icon,
   tone,
+  change,
+  before,
+  inverse,
 }: {
   label: string;
   value: React.ReactNode;
   sub: React.ReactNode;
   icon: LucideIcon;
   tone: keyof typeof KPI_TONES;
+  change: number | null;
+  before?: string;
+  inverse?: boolean;
 }) => (
-  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+  <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <div className="flex items-center justify-between gap-2">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <span className={`flex size-8 items-center justify-center rounded-lg ${KPI_TONES[tone]}`}>
@@ -436,6 +447,10 @@ const KpiCard = ({
     </div>
     <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{value}</p>
     <p className="mt-1 truncate text-xs text-slate-500 tabular-nums">{sub}</p>
+    <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+      <Delta change={change} inverse={inverse} />
+      <span className="truncate text-xs text-slate-500 tabular-nums">{before === undefined ? "Chưa có tháng trước" : `Trước: ${before}`}</span>
+    </div>
   </div>
 );
 
@@ -443,34 +458,36 @@ const MiniStat = ({
   label,
   value,
   icon: Icon,
-  valueClass = "text-slate-900",
+  change,
+  before,
 }: {
   label: string;
-  value: React.ReactNode;
+  value: string;
   icon: LucideIcon;
-  valueClass?: string;
+  change: number | null;
+  before?: string;
 }) => (
   <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
       <Icon className="size-4" />
     </span>
-    <div className="min-w-0">
+    <div className="min-w-0 flex-1">
       <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`truncate text-base font-bold tabular-nums ${valueClass}`}>{value}</p>
+      <p className="truncate text-base font-bold tabular-nums text-slate-900">{value}</p>
+    </div>
+    <div className="text-right">
+      <Delta change={change} />
+      {before !== undefined && <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">Trước: {before}</p>}
     </div>
   </div>
 );
-
-const selectClass =
-  "h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-xs transition-colors hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400";
-
 
 const MyTasks = () => {
   const navigate = useNavigate();
   const [reports, setReports] = useState<MonthlyReport[]>([]);
   const [enrichedReports, setEnrichedReports] = useState<MonthlyReport[]>([]);
   const [loadingExpenses, setLoadingExpenses] = useState(false);
-  const [chartIndex, setChartIndex] = useState(0);
+  const [chartIndex, setChartIndex] = useState(0); // 0 = các tháng gần nhất
   const chartPageSize = 12;
 
   const [newMonth, setNewMonth] = useState(() => {
@@ -478,9 +495,8 @@ const MyTasks = () => {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
 
-  const [filterYear, setFilterYear] = useState<string>("all");
-  const [filterQuarter, setFilterQuarter] = useState<string>("all");
-  const [filterMonth, setFilterMonth] = useState<string>("all");
+  // Tháng đang xem. Bỏ trống = tháng mới nhất.
+  const [pickedMonth, setPickedMonth] = useState("");
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiAnswer, setAiAnswer] = useState("");
@@ -619,10 +635,6 @@ const MyTasks = () => {
     }
   }, []);
 
-  // ─── FETCH RIÊNG EXPENSE CHO THÁNG MỚI NHẤT (chỉ khi thiếu) ───
-  // Đặt sau khi có enrichedReports và filteredData
-  // (đặt bên dưới sau khi tính latestMonth)
-
   const handleCreateMonth = async () => {
     if (!newMonth) return alert("Vui lòng chọn tháng!");
     const parts = newMonth.split("-");
@@ -663,42 +675,17 @@ const MyTasks = () => {
     return Array.from(years).sort((a, b) => Number(b) - Number(a));
   }, [reports]);
 
-  const getFilteredReports = useCallback(
-    (list: MonthlyReport[]) => {
-      return list.filter((r) => {
-        const [year, monthStr] = r.monthKey.split("-");
-        const month = Number(monthStr);
-        if (filterYear !== "all" && year !== filterYear) return false;
-        if (filterQuarter !== "all") {
-          const q = Math.ceil(month / 3);
-          if (filterQuarter !== `Q${q}`) return false;
-        }
-        if (filterMonth !== "all" && r.monthKey !== filterMonth) return false;
-        return true;
-      });
-    },
-    [filterYear, filterQuarter, filterMonth]
-  );
+  const currentIndex = Math.max(0, sortedReports.findIndex((r) => r.monthKey === pickedMonth));
+  const current: MonthlyReport | undefined = sortedReports[currentIndex];
+  const previous: MonthlyReport | undefined = sortedReports[currentIndex + 1];
+  const otherMonths = sortedReports.filter((r) => r !== current);
 
-  const filteredData = useMemo(
-    () => getFilteredReports(sortedReports),
-    [getFilteredReports, sortedReports]
-  );
-
-  const latestMonth = filteredData[0] || null;
-  const olderMonths = useMemo(() => filteredData.slice(1), [filteredData]);
-
-  // Fetch expense riêng cho latestMonth nếu chưa có
+  // Định phí của tháng đang xem và tháng trước, nếu chưa có
   useEffect(() => {
-    if (!latestMonth) return;
-    if (latestMonth.totalExpense && latestMonth.totalExpense > 0) return;
-
     let cancelled = false;
-    (async () => {
+    const load = async (report: MonthlyReport) => {
       try {
-        const res = (await fetchData(
-          `/monthly-reports/${latestMonth._id}`
-        )) as ApiResponse<any>;
+        const res = (await fetchData(`/monthly-reports/${report._id}`)) as ApiResponse<any>;
         if (cancelled || !res.success) return;
         const m = res.data;
         const expensePerDay =
@@ -710,192 +697,148 @@ const MyTasks = () => {
           (Number(m.garbage) || 0) +
           (Number(m.employeeSalary) || 0) +
           (Number(m.otherExpense) || 0);
-        const totalExpense = expensePerDay * (latestMonth.daysCount || 0);
+        const totalExpense = expensePerDay * (report.daysCount || 0);
+        if (!totalExpense) return;
 
-        setEnrichedReports((prev) =>
-          prev.map((r) =>
-            r._id === latestMonth._id ? { ...r, totalExpense } : r
-          )
-        );
+        setEnrichedReports((prev) => prev.map((r) => (r._id === report._id ? { ...r, totalExpense } : r)));
 
-        // cập nhật cache
-        const c = enrichCache.get(latestMonth._id);
-        if (c) {
-          enrichCache.set(latestMonth._id, {
-            data: { ...c.data, totalExpense },
-            ts: Date.now(),
-          });
-        }
+        const cached = enrichCache.get(report._id);
+        if (cached) enrichCache.set(report._id, { data: { ...cached.data, totalExpense }, ts: Date.now() });
       } catch {}
-    })();
+    };
+    for (const report of [current, previous]) if (report && !report.totalExpense) load(report);
 
     return () => {
       cancelled = true;
     };
-  }, [latestMonth?._id, latestMonth?.totalExpense, latestMonth?.daysCount]);
+  }, [current?._id, current?.totalExpense, current?.daysCount, previous?._id, previous?.totalExpense, previous?.daysCount]);
 
-  const totalOfFilteredData = useMemo(() => {
-    return filteredData.reduce(
-      (acc, r) => {
-        acc.totalGross += r.totalGross;
-        acc.preTaxRevenue += r.preTaxRevenue;
-        acc.guestCount += r.guestCount;
-        acc.billCount += r.billCount;
-        acc.daysCount += r.daysCount;
-        acc.foodRevenue += r.foodRevenue || 0;
-        acc.drinkRevenue += r.drinkRevenue || 0;
-        acc.otherRevenue += r.otherRevenue || 0;
-        acc.cash += r.cash || 0;
-        acc.transfer += r.transfer || 0;
-        acc.card += r.card || 0;
-        acc.debt += r.debt || 0;
-        acc.founderPoints += r.founderPoints || 0;
-        acc.totalExpense += r.totalExpense || 0;
-        return acc;
-      },
-      {
-        totalGross: 0, preTaxRevenue: 0, guestCount: 0, billCount: 0, daysCount: 0,
-        foodRevenue: 0, drinkRevenue: 0, otherRevenue: 0,
-        cash: 0, transfer: 0, card: 0, debt: 0, founderPoints: 0,
-        totalExpense: 0,
-      }
-    );
-  }, [filteredData]);
+  const now = useMemo(() => sumReports(current ? [current] : []), [current]);
+  const before = useMemo(() => sumReports(previous ? [previous] : []), [previous]);
 
-  const profitAfterFixed = totalOfFilteredData.preTaxRevenue - totalOfFilteredData.totalExpense;
-  const profitMargin =
-    totalOfFilteredData.preTaxRevenue > 0
-      ? (profitAfterFixed / totalOfFilteredData.preTaxRevenue) * 100
-      : 0;
+  const revenueChange = changeOf(now.totalGross, before.totalGross);
+  const profitAfterFixed = now.preTaxRevenue - now.totalExpense;
+  const profitBefore = before.preTaxRevenue - before.totalExpense;
+  const profitMargin = now.preTaxRevenue > 0 ? (profitAfterFixed / now.preTaxRevenue) * 100 : 0;
 
-  const stats = useMemo(() => {
-    if (filteredData.length === 0) return null;
-    const revenues = filteredData.map((r) => r.totalGross);
-    const avgRevenue = revenues.reduce((a, b) => a + b, 0) / revenues.length;
-    const maxRevenue = Math.max(...revenues);
-    const minRevenue = Math.min(...revenues);
-    const sorted = [...filteredData].sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-    const growthRates: number[] = [];
-    for (let i = 1; i < sorted.length; i++) {
-      if (sorted[i - 1].totalGross > 0) {
-        growthRates.push(((sorted[i].totalGross - sorted[i - 1].totalGross) / sorted[i - 1].totalGross) * 100);
-      }
-    }
-    const avgGrowth = growthRates.length > 0 ? growthRates.reduce((a, b) => a + b, 0) / growthRates.length : 0;
-    return { avgRevenue, maxRevenue, minRevenue, avgGrowth, totalMonths: filteredData.length };
-  }, [filteredData]);
+  // Số bình quân: so công bằng khi tháng đang xem chưa đủ ngày
+  const averages = [
+    { label: "Doanh thu / ngày", icon: BarChart3, of: (s: typeof now) => (s.daysCount ? s.totalGross / s.daysCount : 0), money: true },
+    { label: "Khách / ngày", icon: Users, of: (s: typeof now) => (s.daysCount ? s.guestCount / s.daysCount : 0) },
+    { label: "Chi tiêu / khách", icon: Wallet, of: (s: typeof now) => (s.guestCount ? s.totalGross / s.guestCount : 0), money: true },
+    { label: "Doanh thu / bill", icon: ReceiptText, of: (s: typeof now) => (s.billCount ? s.totalGross / s.billCount : 0), money: true },
+  ];
 
   // ============================================================
   // CHART DATA
   // ============================================================
   const allChartData = useMemo(() => {
-    return [...filteredData].reverse().map((r) => {
+    return [...sortedReports].reverse().map((r) => {
       const [y, m] = r.monthKey.split("-");
       return {
         name: m + "/" + y,
-        total: r.totalGross,
+        value: r.totalGross,
         guest: r.guestCount,
         bill: r.billCount,
         monthKey: r.monthKey,
       };
     });
-  }, [filteredData]);
+  }, [sortedReports]);
 
   const chartData = useMemo(() => {
-    const start = chartIndex * chartPageSize;
-    return allChartData.slice(start, start + chartPageSize);
+    const end = allChartData.length - chartIndex * chartPageSize;
+    return allChartData.slice(Math.max(0, end - chartPageSize), end);
   }, [allChartData, chartIndex]);
 
   const totalPages = Math.ceil(allChartData.length / chartPageSize);
 
-  useEffect(() => {
-    setChartIndex(0);
-  }, [filterYear, filterQuarter, filterMonth]);
-
   // ============================================================
-  // CƠ CẤU + PAYMENT — THÁNG MỚI NHẤT
+  // CƠ CẤU + PAYMENT — THÁNG ĐANG XEM
   // ============================================================
-  const mixSource: any = latestMonth || totalOfFilteredData;
+  const revenueMix = [
+    { name: "Món ăn", value: now.foodRevenue, before: before.foodRevenue, color: "#b07f1f" },
+    { name: "Đồ uống", value: now.drinkRevenue, before: before.drinkRevenue, color: "#1f74a3" },
+    { name: "Khác", value: now.otherRevenue, before: before.otherRevenue, color: "#a02c4c" },
+  ];
+  const revenueMixTotal = revenueMix.reduce((s, r) => s + r.value, 0);
 
-  const revenueMix = useMemo(
-    () => [
-      { name: "Món ăn", value: Number(mixSource.foodRevenue) || 0, color: "#0f172a" },
-      { name: "Đồ uống", value: Number(mixSource.drinkRevenue) || 0, color: "#3b82f6" },
-      { name: "Khác", value: Number(mixSource.otherRevenue) || 0, color: "#8b5cf6" },
-    ],
-    [mixSource.foodRevenue, mixSource.drinkRevenue, mixSource.otherRevenue]
-  );
-  const revenueMixTotal =
-    (Number(mixSource.foodRevenue) || 0) +
-    (Number(mixSource.drinkRevenue) || 0) +
-    (Number(mixSource.otherRevenue) || 0);
-
-  const paymentMix = useMemo(
-    () => [
-      { name: "Tiền mặt", value: Number(mixSource.cash) || 0, color: "#10b981" },
-      { name: "Chuyển khoản", value: Number(mixSource.transfer) || 0, color: "#3b82f6" },
-      { name: "Cà thẻ", value: Number(mixSource.card) || 0, color: "#0f172a" },
-      { name: "Công nợ", value: Number(mixSource.debt) || 0, color: "#f59e0b" },
-      { name: "Điểm Founder", value: Number(mixSource.founderPoints) || 0, color: "#8b5cf6" },
-    ],
-    [mixSource.cash, mixSource.transfer, mixSource.card, mixSource.debt, mixSource.founderPoints]
-  );
+  const paymentMix = [
+    { name: "Tiền mặt", value: now.cash, before: before.cash, color: "#3f9a5a" },
+    { name: "Chuyển khoản", value: now.transfer, before: before.transfer, color: "#1f74a3" },
+    { name: "Cà thẻ", value: now.card, before: before.card, color: "#b07f1f" },
+    { name: "Công nợ", value: now.debt, before: before.debt, color: "#a02c4c" },
+    { name: "Điểm Founder", value: now.founderPoints, before: before.founderPoints, color: "#7d55b5" },
+  ];
   const paymentTotal = paymentMix.reduce((s, p) => s + p.value, 0);
 
   const insights = useMemo(() => {
     const list: { level: "red" | "yellow" | "green"; text: string }[] = [];
-    if (!stats || filteredData.length === 0) return list;
+    if (!current) return list;
 
-    const sortedAsc = [...filteredData].sort((a, b) => a.monthKey.localeCompare(b.monthKey));
-    const latest = sortedAsc[sortedAsc.length - 1];
-    const prev = sortedAsc[sortedAsc.length - 2];
-
-    if (prev && prev.totalGross > 0) {
-      const delta = ((latest.totalGross - prev.totalGross) / prev.totalGross) * 100;
-      if (delta <= -3) list.push({ level: "red", text: `${latest.title} giảm ${Math.abs(delta).toFixed(1)}% so với ${prev.title}` });
-      else if (delta >= 3) list.push({ level: "green", text: `${latest.title} tăng ${delta.toFixed(1)}% so với ${prev.title}` });
+    if (previous) {
+      const compare = (label: string, value: number, old: number) => {
+        const change = changeOf(value, old);
+        if (change === null || Math.abs(change) < 3) return;
+        list.push({
+          level: change > 0 ? "green" : "red",
+          text: `${label} ${change > 0 ? "tăng" : "giảm"} ${Math.abs(change).toFixed(1)}% so với ${previous.title}`,
+        });
+      };
+      const perDay = (value: number, days: number) => (days ? value / days : 0);
+      compare("Doanh thu bình quân ngày", perDay(now.totalGross, now.daysCount), perDay(before.totalGross, before.daysCount));
+      compare("Khách bình quân ngày", perDay(now.guestCount, now.daysCount), perDay(before.guestCount, before.daysCount));
+      compare("Chi tiêu mỗi khách", perDay(now.totalGross, now.guestCount), perDay(before.totalGross, before.guestCount));
     }
 
-    if (profitAfterFixed < 0) {
-      list.push({ level: "red", text: `Tổng kết quả sau định phí ÂM: ${formatCurrency(profitAfterFixed)} đ` });
-    } else if (profitMargin < 10) {
-      list.push({ level: "yellow", text: `Biên lợi nhuận mỏng: ${profitMargin.toFixed(1)}%` });
-    } else {
-      list.push({ level: "green", text: `Biên lợi nhuận: ${profitMargin.toFixed(1)}%` });
+    if (now.totalExpense > 0) {
+      if (profitAfterFixed < 0) list.push({ level: "red", text: `Kết quả sau định phí ÂM: ${formatCurrency(profitAfterFixed)} đ` });
+      else list.push({ level: profitMargin < 10 ? "yellow" : "green", text: `Biên lợi nhuận: ${profitMargin.toFixed(1)}%` });
     }
 
-    if (totalOfFilteredData.debt > 0) {
-      const debtRatio = totalOfFilteredData.totalGross > 0
-        ? (totalOfFilteredData.debt / totalOfFilteredData.totalGross) * 100
-        : 0;
+    if (now.debt > 0) {
+      const debtRatio = now.totalGross > 0 ? (now.debt / now.totalGross) * 100 : 0;
       list.push({
         level: debtRatio > 5 ? "yellow" : "green",
-        text: `Công nợ ${formatCurrency(totalOfFilteredData.debt)} đ (${debtRatio.toFixed(1)}% DT)`,
-      });
-    }
-
-    if (stats.maxRevenue && stats.minRevenue && stats.maxRevenue > 0) {
-      const spread = ((stats.maxRevenue - stats.minRevenue) / stats.maxRevenue) * 100;
-      list.push({
-        level: spread > 50 ? "yellow" : "green",
-        text: `Chênh lệch tháng cao/thấp: ${spread.toFixed(1)}%`,
+        text: `Công nợ ${formatCurrency(now.debt)} đ (${debtRatio.toFixed(1)}% DT)`,
       });
     }
 
     return list;
-  }, [stats, filteredData, profitAfterFixed, profitMargin, totalOfFilteredData]);
+  }, [current, previous, now, before, profitAfterFixed, profitMargin]);
+
+  // Các khoảng tháng có thể xuất Excel
+  const exportScopes: ExportScope[] = [
+    ...(current
+      ? [{ label: monthLabel(current.monthKey), fileTag: `_${current.monthKey}`, match: (key: string) => key === current.monthKey }]
+      : []),
+    { label: "Tất cả các tháng", fileTag: "", match: () => true },
+    ...availableYears.flatMap((year) => {
+      const inYear = (key: string) => key.startsWith(`${year}-`);
+      const quarters = [4, 3, 2, 1].filter((q) => sortedReports.some((r) => inYear(r.monthKey) && quarterOf(r.monthKey) === q));
+      return [
+        { label: `Năm ${year}`, fileTag: `_${year}`, match: inYear },
+        ...quarters.map((q) => ({
+          label: `Quý ${q}/${year}`,
+          fileTag: `_${year}_Q${q}`,
+          match: (key: string) => inYear(key) && quarterOf(key) === q,
+        })),
+      ];
+    }),
+  ];
 
   // ============================================================
   // EXPORT EXCEL (CƠ BẢN)
   // ============================================================
-  const handleExportExcel = async () => {
+  const handleExportExcel = async (scope: ExportScope) => {
+    const filteredData = sortedReports.filter((r) => scope.match(r.monthKey));
+    const totalOfFilteredData = sumReports(filteredData);
     if (filteredData.length === 0) return alert("Không có dữ liệu trong khoảng thời gian này!");
 
     const workbook = XLSX.utils.book_new();
 
     const aoaSummary: any[][] = [
       ["BÁO CÁO TỔNG HỢP DOANH THU"],
-      [`Kỳ: ${filterMonth !== "all" ? "Tháng " + filterMonth.split("-")[1] + "/" + filterMonth.split("-")[0] : (filterQuarter !== "all" ? filterQuarter + " - " + filterYear : "Tất cả các tháng")}`],
+      [`Kỳ: ${scope.label}`],
       [],
     ];
     aoaSummary.push(["STT", "Kỳ Báo Cáo", "DT trước PPV/VAT", "Tổng DT (VAT)", "Số khách", "DT / Khách", "Số bill", "Đã ghi nhận"]);
@@ -988,12 +931,7 @@ const MyTasks = () => {
       XLSX.utils.book_append_sheet(workbook, wsDetail, sheetName);
     });
 
-    let fileName = `Bao_Cao_Tong_Hop`;
-    if (filterYear !== "all") fileName += `_${filterYear}`;
-    if (filterQuarter !== "all") fileName += `_${filterQuarter}`;
-    if (filterMonth !== "all") fileName += `_Thang_${filterMonth.split("-")[1]}`;
-
-    XLSX.writeFile(workbook, `${fileName}.xlsx`);
+    XLSX.writeFile(workbook, `Bao_Cao_Tong_Hop${scope.fileTag}.xlsx`);
   };
 
   // ============================================================
@@ -1002,7 +940,8 @@ const MyTasks = () => {
   // ============================================================
 // XUẤT BÁO CÁO TỔNG HỢP (DT trước thuế / DT sau thuế / Số khách)
 // ============================================================
-const handleExportSummaryReport = () => {
+const handleExportSummaryReport = (scope: ExportScope) => {
+  const filteredData = sortedReports.filter((r) => scope.match(r.monthKey));
   if (filteredData.length === 0) {
     alert("Không có dữ liệu trong khoảng thời gian này!");
     return;
@@ -1159,13 +1098,7 @@ const handleExportSummaryReport = () => {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "BaoCaoTongHop");
 
-  let fileName = "MaximSaigon_BaoCaoTongHop";
-  if (filterYear !== "all") fileName += `_${filterYear}`;
-  if (filterQuarter !== "all") fileName += `_${filterQuarter}`;
-  if (filterMonth !== "all") fileName += `_Thang_${filterMonth.split("-")[1]}`;
-  fileName += `_${new Date().getTime()}.xlsx`;
-
-  XLSX.writeFile(wb, fileName);
+  XLSX.writeFile(wb, `MaximSaigon_BaoCaoTongHop${scope.fileTag}_${new Date().getTime()}.xlsx`);
 };
 
   // ============================================================
@@ -1211,35 +1144,31 @@ const handleExportSummaryReport = () => {
       });
 
     const context = {
-      scope: filterMonth !== "all"
-        ? `Đang xem: Tháng ${filterMonth.split("-")[1]}/${filterMonth.split("-")[0]}`
-        : filterQuarter !== "all"
-          ? `Đang xem: ${filterQuarter}/${filterYear}`
-          : filterYear !== "all"
-            ? `Đang xem: Năm ${filterYear}`
-            : "Đang xem: Tất cả các tháng",
-      filter: { year: filterYear, quarter: filterQuarter, month: filterMonth },
+      scope: current
+        ? `Đang xem: ${monthLabel(current.monthKey)}${previous ? `, so với ${monthLabel(previous.monthKey)}` : ""}`
+        : "Chưa có báo cáo tháng nào",
+      filter: { year: "all", quarter: "all", month: current?.monthKey ?? "all" },
 
       totals: {
-        monthsCount: filteredData.length,
-        daysCount: totalOfFilteredData.daysCount,
-        totalGross: totalOfFilteredData.totalGross,
-        preTax: totalOfFilteredData.preTaxRevenue,
-        guest: totalOfFilteredData.guestCount,
-        bill: totalOfFilteredData.billCount,
-        avgPerGuest: totalOfFilteredData.guestCount > 0
-          ? Math.round(totalOfFilteredData.totalGross / totalOfFilteredData.guestCount) : 0,
-        avgPerBill: totalOfFilteredData.billCount > 0
-          ? Math.round(totalOfFilteredData.totalGross / totalOfFilteredData.billCount) : 0,
-        food: totalOfFilteredData.foodRevenue,
-        drink: totalOfFilteredData.drinkRevenue,
-        other: totalOfFilteredData.otherRevenue,
-        cash: totalOfFilteredData.cash,
-        transfer: totalOfFilteredData.transfer,
-        card: totalOfFilteredData.card,
-        debt: totalOfFilteredData.debt,
-        founder: totalOfFilteredData.founderPoints,
-        totalExpense: totalOfFilteredData.totalExpense,
+        monthsCount: current ? 1 : 0,
+        daysCount: now.daysCount,
+        totalGross: now.totalGross,
+        preTax: now.preTaxRevenue,
+        guest: now.guestCount,
+        bill: now.billCount,
+        avgPerGuest: now.guestCount > 0
+          ? Math.round(now.totalGross / now.guestCount) : 0,
+        avgPerBill: now.billCount > 0
+          ? Math.round(now.totalGross / now.billCount) : 0,
+        food: now.foodRevenue,
+        drink: now.drinkRevenue,
+        other: now.otherRevenue,
+        cash: now.cash,
+        transfer: now.transfer,
+        card: now.card,
+        debt: now.debt,
+        founder: now.founderPoints,
+        totalExpense: now.totalExpense,
         profitAfterFixed,
         profitMargin: +profitMargin.toFixed(1),
       },
@@ -1298,7 +1227,7 @@ const handleExportSummaryReport = () => {
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Tổng quan báo cáo</h2>
           <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
-            Phân tích hiệu quả kinh doanh đa tháng
+            Số liệu từng tháng, so với tháng liền trước
             {loadingExpenses && (
               <span className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">
                 <Loader2 className="h-3 w-3 animate-spin" /> Đang tải chi phí
@@ -1308,12 +1237,26 @@ const handleExportSummaryReport = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={handleExportExcel} variant="outline" className="gap-2 border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
-            <Download className="h-4 w-4 text-blue-600" /> Xuất Excel
-          </Button>
-          <Button onClick={handleExportSummaryReport} variant="outline" className="gap-2 border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
-            <FileSpreadsheet className="h-4 w-4 text-violet-600" /> Xuất BC Tổng Hợp
-          </Button>
+          {[
+            { label: "Xuất Excel", icon: Download, color: "text-blue-600", run: handleExportExcel },
+            { label: "Xuất BC Tổng Hợp", icon: FileSpreadsheet, color: "text-violet-600", run: handleExportSummaryReport },
+          ].map((item) => (
+            <DropdownMenu key={item.label}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="gap-2 border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+                  <item.icon className={`h-4 w-4 ${item.color}`} /> {item.label}
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-80 w-48 overflow-y-auto">
+                {exportScopes.map((scope) => (
+                  <DropdownMenuItem key={scope.label} onClick={() => item.run(scope)} className="cursor-pointer">
+                    {scope.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
           <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
             <div className="relative">
               <CalendarDays className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1334,221 +1277,158 @@ const handleExportSummaryReport = () => {
         </div>
       </div>
 
-      {/* FILTER BAR */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
-        <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-          <Filter className="h-4 w-4 text-slate-400" />
-          Lọc dữ liệu
+      {/* THÁNG ĐANG XEM */}
+      {current && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+          <div className="soft-inset flex items-center rounded-full p-1" role="group" aria-label="Chọn tháng">
+            <button
+              type="button"
+              aria-label="Tháng trước"
+              disabled={!previous}
+              onClick={() => previous && setPickedMonth(previous.monthKey)}
+              className={MONTH_STEP}
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <select
+              aria-label="Tháng"
+              value={current.monthKey}
+              onChange={(e) => setPickedMonth(e.target.value)}
+              className="cursor-pointer bg-transparent px-2 text-center text-sm font-semibold text-slate-900 focus:outline-none"
+            >
+              {sortedReports.map((r) => (
+                <option key={r._id} value={r.monthKey}>{monthLabel(r.monthKey)}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              aria-label="Tháng sau"
+              disabled={currentIndex === 0}
+              onClick={() => setPickedMonth(sortedReports[currentIndex - 1].monthKey)}
+              className={MONTH_STEP}
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+          <p className="text-sm text-slate-600">
+            {current.daysCount} ngày đã ghi nhận
+            {previous && (
+              <>
+                {" · so với "}
+                <b className="font-semibold text-slate-900">{monthLabel(previous.monthKey)}</b> ({previous.daysCount} ngày)
+              </>
+            )}
+          </p>
+          <Button
+            onClick={() => navigate(`/daily-report/${current._id}`)}
+            className="ml-auto gap-2 bg-slate-900 text-white hover:bg-slate-800"
+          >
+            Xem chi tiết <ArrowRight className="h-4 w-4" />
+          </Button>
         </div>
-        <div className="hidden h-5 w-px bg-slate-200 sm:block" />
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            className={selectClass}
-            value={filterYear}
-            onChange={(e) => { setFilterYear(e.target.value); setFilterMonth("all"); setFilterQuarter("all"); }}
-          >
-            <option value="all">Tất cả các năm</option>
-            {availableYears.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
-
-          <select
-            className={selectClass}
-            value={filterQuarter}
-            onChange={(e) => { setFilterQuarter(e.target.value); setFilterMonth("all"); }}
-          >
-            <option value="all">Tất cả các quý</option>
-            <option value="Q1">Quý 1 (T1-3)</option>
-            <option value="Q2">Quý 2 (T4-6)</option>
-            <option value="Q3">Quý 3 (T7-9)</option>
-            <option value="Q4">Quý 4 (T10-12)</option>
-          </select>
-
-          <select
-            className={selectClass}
-            value={filterMonth}
-            onChange={(e) => setFilterMonth(e.target.value)}
-          >
-            <option value="all">Tất cả các tháng</option>
-            {[...new Set(filteredData.map((r) => r.monthKey))]
-              .sort((a, b) => b.localeCompare(a))
-              .map((m) => {
-                const p = m.split("-");
-                return <option key={m} value={m}>{`Tháng ${p[1]}/${p[0]}`}</option>;
-              })}
-          </select>
-        </div>
-        <span className="ml-auto rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-          {filteredData.length} tháng
-        </span>
-      </div>
+      )}
 
       {/* KPI CARDS */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1e3a8a] to-[#0f172a] p-4 text-white shadow-md">
+        <div className="relative flex flex-col overflow-hidden rounded-2xl bg-gradient-to-br from-[#745522] to-[#2a1f12] p-4 text-white shadow-md">
           <div className="absolute -right-6 -top-6 size-24 rounded-full bg-white/5" />
           <div className="relative flex items-center justify-between gap-2">
-            <p className="text-xs font-medium uppercase tracking-wide text-blue-100/80">Tổng doanh thu</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-blue-100/80">Doanh thu</p>
             <span className="flex size-8 items-center justify-center rounded-lg bg-white/10">
               <Wallet className="size-4" />
             </span>
           </div>
-          <p className="relative mt-3 text-2xl font-bold tracking-tight tabular-nums">{fmtCompact(totalOfFilteredData.totalGross)}</p>
-          <p className="relative mt-1 truncate text-xs text-blue-100/80 tabular-nums">{formatCurrency(totalOfFilteredData.totalGross)} đ</p>
+          <p className="relative mt-3 text-2xl font-bold tracking-tight tabular-nums">{fmtCompact(now.totalGross)}</p>
+          <p className="relative mt-1 truncate text-xs text-blue-100/80 tabular-nums">{formatCurrency(now.totalGross)} đ</p>
+          <div className="relative mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5 text-xs tabular-nums">
+            <b>{revenueChange === null ? "—" : `${revenueChange > 0 ? "+" : ""}${revenueChange.toFixed(1)}%`}</b>
+            <span className="truncate text-blue-100/80">{previous ? `Trước: ${fmtCompact(before.totalGross)}` : "Chưa có tháng trước"}</span>
+          </div>
         </div>
 
         <KpiCard
           label="DT trước thuế"
           icon={Receipt}
           tone="sky"
-          value={fmtCompact(totalOfFilteredData.preTaxRevenue)}
-          sub={`${formatCurrency(totalOfFilteredData.preTaxRevenue)} đ`}
+          value={fmtCompact(now.preTaxRevenue)}
+          sub={`${formatCurrency(now.preTaxRevenue)} đ`}
+          change={changeOf(now.preTaxRevenue, before.preTaxRevenue)}
+          before={previous && fmtCompact(before.preTaxRevenue)}
         />
         <KpiCard
-          label="Tổng khách"
+          label="Khách"
           icon={Users}
           tone="blue"
-          value={formatCurrency(totalOfFilteredData.guestCount)}
-          sub={totalOfFilteredData.guestCount > 0
-            ? formatCurrency(totalOfFilteredData.totalGross / totalOfFilteredData.guestCount) + " đ/khách"
-            : "—"}
+          value={formatCurrency(now.guestCount)}
+          sub={now.guestCount > 0 ? formatCurrency(Math.round(now.totalGross / now.guestCount)) + " đ/khách" : "—"}
+          change={changeOf(now.guestCount, before.guestCount)}
+          before={previous && formatCurrency(before.guestCount)}
         />
         <KpiCard
-          label="Tổng bill"
+          label="Bill"
           icon={ReceiptText}
           tone="emerald"
-          value={formatCurrency(totalOfFilteredData.billCount)}
-          sub={totalOfFilteredData.billCount > 0
-            ? (totalOfFilteredData.guestCount / totalOfFilteredData.billCount).toFixed(2) + " khách/bill"
-            : "—"}
+          value={formatCurrency(now.billCount)}
+          sub={now.billCount > 0 ? (now.guestCount / now.billCount).toFixed(2) + " khách/bill" : "—"}
+          change={changeOf(now.billCount, before.billCount)}
+          before={previous && formatCurrency(before.billCount)}
         />
         <KpiCard
           label="Định phí"
           icon={Coins}
           tone="amber"
-          value={fmtCompact(totalOfFilteredData.totalExpense)}
-          sub={`${totalOfFilteredData.daysCount} ngày`}
+          value={fmtCompact(now.totalExpense)}
+          sub={`${now.daysCount} ngày`}
+          change={changeOf(now.totalExpense, before.totalExpense)}
+          before={previous && fmtCompact(before.totalExpense)}
+          inverse
         />
-        <div
-          className={`rounded-2xl border p-4 shadow-sm ${profitAfterFixed >= 0 ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className={`text-xs font-medium uppercase tracking-wide ${profitAfterFixed >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-              Kết quả sau ĐP
-            </p>
-            <span className={`flex size-8 items-center justify-center rounded-lg ${profitAfterFixed >= 0 ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>
-              {profitAfterFixed >= 0 ? <TrendingUp className="size-4" /> : <TrendingDown className="size-4" />}
-            </span>
-          </div>
-          <p className={`mt-3 text-2xl font-bold tracking-tight tabular-nums ${profitAfterFixed >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
-            {fmtCompact(profitAfterFixed)}
-          </p>
-          <p className={`mt-1 text-xs tabular-nums ${profitAfterFixed >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
-            Biên {profitMargin.toFixed(1)}%
-          </p>
-        </div>
+        <KpiCard
+          label="Kết quả sau ĐP"
+          icon={profitAfterFixed >= 0 ? TrendingUp : TrendingDown}
+          tone={profitAfterFixed >= 0 ? "emerald" : "rose"}
+          value={fmtCompact(profitAfterFixed)}
+          sub={`Biên ${profitMargin.toFixed(1)}%`}
+          change={changeOf(profitAfterFixed, profitBefore)}
+          before={previous && fmtCompact(profitBefore)}
+        />
       </div>
 
-      {/* STATS PHỤ */}
-      {stats && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MiniStat
-            label="Tăng trưởng TB"
-            icon={stats.avgGrowth >= 0 ? TrendingUp : TrendingDown}
-            valueClass={stats.avgGrowth >= 0 ? "text-emerald-600" : "text-red-600"}
-            value={`${stats.avgGrowth >= 0 ? "+" : ""}${stats.avgGrowth.toFixed(1)}%`}
-          />
-          <MiniStat label="Doanh thu TB tháng" icon={BarChart3} value={`${formatCurrency(Math.round(stats.avgRevenue))} đ`} />
-          <MiniStat label="Tháng cao nhất" icon={ArrowUpRight} value={`${formatCurrency(stats.maxRevenue)} đ`} />
-          <MiniStat label="Tháng thấp nhất" icon={ArrowDownRight} value={`${formatCurrency(stats.minRevenue)} đ`} />
-        </div>
-      )}
-
-      {/* THÁNG MỚI NHẤT */}
-      {latestMonth && (() => {
-        const profit = (latestMonth.preTaxRevenue || 0) - (latestMonth.totalExpense || 0);
-        const margin = latestMonth.preTaxRevenue > 0 ? (profit / latestMonth.preTaxRevenue) * 100 : 0;
-        const items = [
-          { label: "Doanh thu (VAT)", value: fmtCompact(latestMonth.totalGross), sub: `${formatCurrency(latestMonth.totalGross)} đ`, cls: "text-slate-900", subCls: "text-slate-400" },
-          { label: "DT trước thuế", value: fmtCompact(latestMonth.preTaxRevenue), sub: `${formatCurrency(latestMonth.preTaxRevenue)} đ`, cls: "text-sky-700", subCls: "text-slate-400" },
-          { label: "Định phí", value: fmtCompact(latestMonth.totalExpense || 0), sub: `${formatCurrency(latestMonth.totalExpense || 0)} đ`, cls: "text-amber-600", subCls: "text-slate-400" },
-          { label: "Kết quả sau ĐP", value: fmtCompact(profit), sub: `Biên ${margin.toFixed(1)}%`, cls: profit >= 0 ? "text-emerald-600" : "text-rose-600", subCls: profit >= 0 ? "text-emerald-500" : "text-rose-500" },
-          {
-            label: "Khách", value: latestMonth.guestCount,
-            sub: latestMonth.guestCount > 0 ? formatCurrency(latestMonth.totalGross / latestMonth.guestCount) + " đ/khách" : "—",
-            cls: "text-blue-600", subCls: "text-slate-400",
-          },
-          {
-            label: "Bill", value: latestMonth.billCount,
-            sub: latestMonth.billCount > 0 ? (latestMonth.guestCount / latestMonth.billCount).toFixed(2) + " khách/bill" : "—",
-            cls: "text-emerald-600", subCls: "text-slate-400",
-          },
-        ];
-        return (
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-violet-50 via-white to-white px-5 py-4">
-              <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
-                  <CalendarDays className="size-5" />
-                </span>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-semibold text-slate-900">{latestMonth.title}</h3>
-                    <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
-                      Mới nhất
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Báo cáo gần nhất · {latestMonth.daysCount} ngày đã ghi nhận
-                  </p>
-                </div>
-              </div>
-              <Button
-                onClick={() => navigate(`/daily-report/${latestMonth._id}`)}
-                className="gap-2 bg-slate-900 text-white hover:bg-slate-800"
-              >
-                Xem chi tiết <ArrowRight className="h-4 w-4" />
-              </Button>
-            </div>
-            <div className="grid grid-cols-2 divide-slate-100 md:grid-cols-3 lg:grid-cols-6 lg:divide-x">
-              {items.map((it) => (
-                <div key={it.label} className="px-5 py-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{it.label}</p>
-                  <p className={`mt-1 text-lg font-bold tabular-nums ${it.cls}`}>{it.value}</p>
-                  <p className={`mt-0.5 truncate text-[11px] tabular-nums ${it.subCls}`}>{it.sub}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        );
-      })()}
+      {/* BÌNH QUÂN */}
+      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+        {averages.map((item) => {
+          const show = (value: number) => (item.money ? fmtCompact(Math.round(value)) : value.toFixed(1));
+          return (
+            <MiniStat
+              key={item.label}
+              label={item.label}
+              icon={item.icon}
+              value={show(item.of(now))}
+              change={changeOf(item.of(now), item.of(before))}
+              before={previous && show(item.of(before))}
+            />
+          );
+        })}
+      </div>
 
       {/* CƠ CẤU + PAYMENT */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel
           title="Cơ cấu doanh thu"
           icon={PieChartIcon}
-          description={latestMonth ? `${latestMonth.title} · Món ăn / Đồ uống / Khác` : "Món ăn / Đồ uống / Khác"}
+          description={current ? `${current.title} · Món ăn / Đồ uống / Khác` : "Món ăn / Đồ uống / Khác"}
         >
           <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-2">
-            <div className="h-[220px]">
-              {revenueMixTotal > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={revenueMix} dataKey="value" nameKey="name" innerRadius={60} outerRadius={92} paddingAngle={2} stroke="none">
-                      {revenueMix.map((e, i) => <Cell key={i} fill={e.color} />)}
-                    </Pie>
-                    <Tooltip formatter={(v: any) => formatCurrency(v) + " đ"} contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgba(15,23,42,.08)" }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center rounded-xl bg-slate-50 text-sm text-slate-400">Chưa có dữ liệu</div>
-              )}
-            </div>
+            {revenueMixTotal > 0 ? (
+              <SoftDonut label="Tổng" data={revenueMix} />
+            ) : (
+              <ChartEmpty>Chưa có dữ liệu</ChartEmpty>
+            )}
             <div className="space-y-2">
               {revenueMix.map((r) => {
                 const pct = revenueMixTotal > 0 ? (r.value / revenueMixTotal) * 100 : 0;
                 return (
-                  <div key={r.name} className="rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5">
+                  <div key={r.name} className="soft-raised-sm rounded-xl px-3 py-2.5">
                     <div className="flex justify-between text-sm">
                       <span className="flex items-center gap-2 font-medium text-slate-700">
                         <span className="h-2.5 w-2.5 rounded-full" style={{ background: r.color }} />
@@ -1556,7 +1436,10 @@ const handleExportSummaryReport = () => {
                       </span>
                       <span className="font-semibold text-slate-900 tabular-nums">{pct.toFixed(1)}%</span>
                     </div>
-                    <div className="mt-0.5 pl-[18px] text-xs text-slate-500 tabular-nums">{formatCurrency(r.value)} đ</div>
+                    <div className="mt-0.5 flex justify-between gap-2 pl-[18px] text-xs text-slate-500 tabular-nums">
+                      {formatCurrency(r.value)} đ
+                      <Delta change={changeOf(r.value, r.before)} />
+                    </div>
                   </div>
                 );
               })}
@@ -1567,7 +1450,7 @@ const handleExportSummaryReport = () => {
         <Panel
           title="Phương thức thanh toán"
           icon={CreditCard}
-          description={latestMonth ? `${latestMonth.title} · Cơ cấu theo giá trị` : "Cơ cấu theo giá trị giao dịch"}
+          description={current ? `${current.title} · Cơ cấu theo giá trị` : "Cơ cấu theo giá trị giao dịch"}
         >
           <div className="space-y-4">
             {paymentMix.map((p) => {
@@ -1580,13 +1463,12 @@ const handleExportSummaryReport = () => {
                       {p.name}
                     </span>
                     <span className="flex items-baseline gap-2 tabular-nums">
+                      <Delta change={changeOf(p.value, p.before)} inverse={p.name === "Công nợ"} />
                       <span className="text-xs text-slate-500">{formatCurrency(p.value)} đ</span>
                       <span className="w-12 text-right font-semibold text-slate-900">{pct.toFixed(1)}%</span>
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: p.color }} />
-                  </div>
+                  <SoftMeter percent={pct} color={p.color} />
                 </div>
               );
             })}
@@ -1601,52 +1483,35 @@ const handleExportSummaryReport = () => {
             className="xl:col-span-3"
             title="Doanh thu theo tháng"
             icon={BarChart3}
-            description="Biến động tổng doanh thu qua các tháng"
+            description="Bấm vào cột để xem tháng đó"
             action={totalPages > 1 && (
-              <div className="flex items-center gap-1 rounded-lg border border-slate-200 p-0.5">
-                <Button variant="ghost" size="icon" onClick={() => setChartIndex(chartIndex - 1)} disabled={chartIndex === 0} className="h-7 w-7">
+              <div className="soft-inset flex items-center gap-1 rounded-full p-1">
+                <Button variant="ghost" size="icon" onClick={() => setChartIndex(chartIndex + 1)} disabled={chartIndex >= totalPages - 1} className="h-7 w-7">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <span className="px-1 text-xs text-slate-500 tabular-nums">{chartIndex + 1} / {totalPages}</span>
-                <Button variant="ghost" size="icon" onClick={() => setChartIndex(chartIndex + 1)} disabled={chartIndex >= totalPages - 1} className="h-7 w-7">
+                <span className="px-1 text-xs text-slate-500 tabular-nums">{totalPages - chartIndex} / {totalPages}</span>
+                <Button variant="ghost" size="icon" onClick={() => setChartIndex(chartIndex - 1)} disabled={chartIndex === 0} className="h-7 w-7">
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
             )}
           >
-            <div className="h-[280px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="revBar" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2563eb" />
-                      <stop offset="100%" stopColor="#1e3a8a" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
-                  <YAxis tickFormatter={(v) => `${(v / 1000000).toFixed(0)}M`} axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
-                  <Tooltip cursor={{ fill: "#f1f5f9" }} formatter={(value: number) => [formatCurrency(value) + " đ", "Doanh thu"]} contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgba(15,23,42,.08)" }} />
-                  <Bar dataKey="total" fill="url(#revBar)" radius={[6, 6, 0, 0]} maxBarSize={44} />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
+            <SoftBarChart
+              data={chartData}
+              format={(value) => `${formatCurrency(value)} đ`}
+              selected={(item) => item.monthKey === current?.monthKey}
+              onSelect={(item) => setPickedMonth(item.monthKey)}
+            />
           </Panel>
 
           <Panel className="xl:col-span-2" title="Xu hướng khách & bill" icon={Users}>
-            <div className="h-[280px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 12 }} />
-                  <Tooltip contentStyle={{ borderRadius: 10, border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgba(15,23,42,.08)" }} />
-                  <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                  <Area type="monotone" dataKey="guest" stackId="1" stroke="#3b82f6" strokeWidth={2} fill="#3b82f6" fillOpacity={0.12} name="Số khách" />
-                  <Area type="monotone" dataKey="bill" stackId="2" stroke="#8b5cf6" strokeWidth={2} fill="#8b5cf6" fillOpacity={0.12} name="Số bill" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            <SoftAreaChart
+              data={chartData}
+              series={[
+                { key: "guest", name: "Số khách", color: "#1f74a3" },
+                { key: "bill", name: "Số bill", color: "#7d55b5" },
+              ]}
+            />
           </Panel>
         </div>
       )}
@@ -1674,7 +1539,7 @@ const handleExportSummaryReport = () => {
 
       {/* ============ AI ANALYST — CHAT UI ============ */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 bg-gradient-to-r from-[#1e3a8a] to-[#0f172a] px-5 py-4">
+        <div className="border-b border-slate-200 bg-gradient-to-r from-[#745522] to-[#2a1f12] px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/20">
               <Sparkles className="h-5 w-5 text-amber-300" />
@@ -1726,7 +1591,7 @@ const handleExportSummaryReport = () => {
               </div>
 
               <div className="flex gap-3">
-                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#1e3a8a] to-[#0f172a]">
+                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#745522] to-[#2a1f12]">
                   <Sparkles className="h-4 w-4 text-amber-300" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -1817,10 +1682,10 @@ const handleExportSummaryReport = () => {
         </div>
       </section>
 
-      {/* BẢNG CÁC THÁNG TRƯỚC */}
-      {olderMonths.length > 0 && (
+      {/* BẢNG CÁC THÁNG KHÁC */}
+      {otherMonths.length > 0 && (
         <Panel
-          title={`Các tháng trước (${olderMonths.length})`}
+          title={`Các tháng khác (${otherMonths.length})`}
           icon={History}
           description={'Bấm "Chi tiết" để xem báo cáo từng ngày'}
           bodyClassName=""
@@ -1842,7 +1707,7 @@ const handleExportSummaryReport = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {olderMonths.map((r) => {
+                {otherMonths.map((r) => {
                   const profit = (r.preTaxRevenue || 0) - (r.totalExpense || 0);
                   return (
                     <TableRow key={r._id} className="border-slate-100 hover:bg-blue-50/40">

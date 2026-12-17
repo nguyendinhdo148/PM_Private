@@ -63,30 +63,24 @@ const SignUp = () => {
 
   return (
     <div
-      className="min-h-screen flex items-center justify-center px-4 
-      bg-gradient-to-br from-slate-50 via-white to-slate-100"
+      className="min-h-screen flex items-center justify-center px-4"
     >
-      {/* Background blur */}
-      <div className="absolute inset-0 bg-gradient-to-tr from-indigo-500/5 to-purple-500/5 blur-3xl pointer-events-none" />
 
-      <Card className="relative w-full max-w-md shadow-2xl border border-border/50 backdrop-blur-sm">
+      <Card className="relative w-full max-w-md border rounded-[28px]">
         {/* Logo + Brand */}
         <div className="flex items-center justify-center gap-3 mt-6">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center shadow-md">
+          <div className="w-12 h-12 soft-primary rounded-full flex items-center justify-center">
             <Wrench className="w-6 h-6 text-white" />
           </div>
 
-          <span
-            className="text-xl font-bold tracking-wide 
-            bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 
-            bg-clip-text text-transparent"
+          <span className="font-serif text-3xl font-bold text-slate-900"
           >
             MaximSaigon
           </span>
         </div>
 
         <CardHeader className="text-center space-y-2">
-          <CardTitle className="text-2xl font-bold">
+          <CardTitle className="text-2xl font-bold tracking-tight">
             Create an account
           </CardTitle>
           <CardDescription>
@@ -111,7 +105,7 @@ const SignUp = () => {
                       <Input
                         type="email"
                         placeholder="email@example.com"
-                        className="h-11 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-11"
                         {...field}
                       />
                     </FormControl>
@@ -131,7 +125,7 @@ const SignUp = () => {
                       <Input
                         type="text"
                         placeholder="Nguyen Van A"
-                        className="h-11 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-11"
                         {...field}
                       />
                     </FormControl>
@@ -151,7 +145,7 @@ const SignUp = () => {
                       <Input
                         type="password"
                         placeholder="********"
-                        className="h-11 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-11"
                         {...field}
                       />
                     </FormControl>
@@ -171,7 +165,7 @@ const SignUp = () => {
                       <Input
                         type="password"
                         placeholder="********"
-                        className="h-11 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        className="h-11"
                         {...field}
                       />
                     </FormControl>

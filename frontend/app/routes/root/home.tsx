@@ -12,14 +12,14 @@ export function meta({}: Route.MetaArgs) {
 
 const HomePage = () => {
   return (
-    <div className="w-full min-h-screen flex flex-col bg-gradient-to-br from-slate-50 to-slate-100">
+    <div className="w-full min-h-screen flex flex-col">
       {/* ================= NAVBAR ================= */}
       <header className="flex items-center justify-between px-6 py-4 max-w-7xl mx-auto w-full">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center shadow-md">
+          <div className="soft-primary w-10 h-10 rounded-full flex items-center justify-center">
             <Wrench className="w-5 h-5 text-white" />
           </div>
-          <span className="text-2xl font-bold bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 bg-clip-text text-transparent tracking-wide">
+          <span className="font-serif text-3xl font-bold text-slate-900">
             MaximSaigon
           </span>
         </div>
@@ -38,9 +38,9 @@ const HomePage = () => {
 
       {/* ================= HERO ================= */}
       <section className="flex flex-col items-center text-center px-6 mt-16">
-        <h1 className="text-4xl md:text-6xl font-bold text-gray-900 max-w-3xl leading-tight">
+        <h1 className="font-serif text-5xl md:text-7xl font-bold text-gray-900 max-w-3xl leading-tight">
           Manage your tasks <br />
-          <span className="bg-gradient-to-r from-indigo-500 to-purple-600 bg-clip-text text-transparent">
+          <span className="text-blue-600">
             faster & smarter
           </span>
         </h1>
@@ -70,7 +70,7 @@ const HomePage = () => {
 
       {/* ================= FEATURES ================= */}
       <section className="mt-24 px-6 max-w-6xl mx-auto grid md:grid-cols-3 gap-8">
-        <div className="p-6 rounded-2xl bg-white shadow-sm border">
+        <div className="soft-raised p-6 rounded-3xl">
           <div className="w-10 h-10 rounded-lg bg-indigo-100 flex items-center justify-center mb-4">
             <ListCheck className="w-5 h-5 text-indigo-600" />
           </div>
@@ -80,7 +80,7 @@ const HomePage = () => {
           </p>
         </div>
 
-        <div className="p-6 rounded-2xl bg-white shadow-sm border">
+        <div className="soft-raised p-6 rounded-3xl">
           <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center mb-4">
             <Users className="w-5 h-5 text-purple-600" />
           </div>
@@ -90,7 +90,7 @@ const HomePage = () => {
           </p>
         </div>
 
-        <div className="p-6 rounded-2xl bg-white shadow-sm border">
+        <div className="soft-raised p-6 rounded-3xl">
           <div className="w-10 h-10 rounded-lg bg-pink-100 flex items-center justify-center mb-4">
             <CheckCircle2 className="w-5 h-5 text-pink-600" />
           </div>

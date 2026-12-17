@@ -1,5 +1,8 @@
 // Kiểu dữ liệu, hằng số và hàm tiện ích thuần (không phụ thuộc state) cho Daily Report.
 
+// Tạm ẩn phần "Định phí ngày" và các thẻ tổng bên dưới. Đổi thành true để hiện lại.
+export const SHOW_DAILY_EXPENSES: boolean = false;
+
 export interface SessionRevenue {
   cash: number;
   transfer: number;

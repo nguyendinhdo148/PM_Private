@@ -53,10 +53,13 @@ interface Notification {
 
 interface NotificationDropdownProps {
   className?: string;
+  /** Nút chuông kiểu cũ, cho Nhân sự và Đào tạo */
+  classic?: boolean;
 }
 
 export const NotificationDropdown = ({
   className,
+  classic = false,
 }: NotificationDropdownProps) => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -256,9 +259,10 @@ export const NotificationDropdown = ({
       <button
         onClick={() => setIsOpen(!isOpen)}
         className={cn(
-          "relative p-2 rounded-full transition-all duration-200",
-          "hover:bg-gray-100 active:scale-95",
-          isOpen && "bg-gray-100"
+          classic
+            ? "relative p-2 rounded-full transition-all duration-200 hover:bg-gray-100 active:scale-95"
+            : "soft-raised-sm soft-press relative flex size-10 cursor-pointer items-center justify-center rounded-full",
+          isOpen && (classic ? "bg-gray-100" : "text-blue-600")
         )}
       >
         <Bell className="h-5 w-5 text-gray-600" />

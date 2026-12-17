@@ -153,7 +153,7 @@ const ProjectDetails = () => {
   }
 
   return (
-    <div className="h-full bg-gradient-to-br from-slate-50 via-white to-slate-50">
+    <div className="h-full">
       {/* Hero Section */}
       <div className="relative overflow-hidden bg-white border-b border-slate-200">
         <div className="absolute inset-0 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 opacity-50" />

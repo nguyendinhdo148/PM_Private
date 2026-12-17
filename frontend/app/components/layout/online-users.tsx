@@ -1,7 +1,9 @@
 import { usePresence, type PresenceUser } from "@/provider/presence-context";
+import { openBattleship } from "./battleship/rules";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 
@@ -61,6 +63,14 @@ export const OnlineUsers = () => {
         </p>
         {!u.online && <p className="truncate text-xs text-slate-400">{statusText(u._id)}</p>}
       </div>
+      {u.online && (
+        <DropdownMenuItem
+          onSelect={() => openBattleship(u._id)}
+          className="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold text-blue-700"
+        >
+          Rủ bắn tàu
+        </DropdownMenuItem>
+      )}
     </div>
   );
 
@@ -68,11 +78,11 @@ export const OnlineUsers = () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          className="flex h-9 cursor-pointer items-center gap-2 rounded-full border border-slate-200 bg-white pl-1.5 pr-3 text-sm outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="flex h-10 cursor-pointer items-center gap-2 soft-raised-sm soft-press rounded-full px-3 text-sm sm:pl-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           title="Ai đang hoạt động"
         >
           {preview.length > 0 ? (
-            <span className="flex -space-x-2">
+            <span className="hidden -space-x-2 sm:flex">
               {preview.map((u) => (
                 <PresenceAvatar key={u._id} user={u} online={false} size={26} />
               ))}
@@ -117,6 +127,11 @@ export const OnlineUsers = () => {
               {offline.map((u) => <Row key={u._id} u={u} />)}
             </>
           )}
+        </div>
+        <div className="border-t border-slate-100 p-2">
+          <DropdownMenuItem onSelect={() => openBattleship()} className="cursor-pointer justify-center py-2 text-xs font-semibold text-blue-700">
+            Bắn tàu với máy
+          </DropdownMenuItem>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

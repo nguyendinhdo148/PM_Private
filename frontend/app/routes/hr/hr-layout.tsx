@@ -1,8 +1,7 @@
-import { Header } from "@/components/layout/header";
+import { ClassicHeader, useClassicTheme } from "@/components/layout/classic-header";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/provider/auth-context";
-import type { Workspace } from "@/types";
 import {
   CalendarCheck,
   LayoutDashboard,
@@ -41,6 +40,7 @@ const hrMenuItems = [
 const STORAGE_KEY = "hr-sidebar-collapsed";
 
 const HRLayout = () => {
+  useClassicTheme();
   const { isAuthenticated, isLoading, user, logout } = useAuth();
   const [collapsed, setCollapsed] = useState<boolean>(false);
 
@@ -220,13 +220,7 @@ const HRLayout = () => {
           MAIN CONTENT
       ===================================================== */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <Header
-          selectedWorkspace={null}
-          onWorkspaceSelected={(workspace: Workspace) => {
-            console.log("Workspace selected:", workspace);
-          }}
-          onCreateWorkspace={() => {}}
-        />
+        <ClassicHeader />
 
         <main className="flex-1 overflow-y-auto">
           {/* ✅ BỎ max-w-7xl + mx-auto → nội dung tràn full width */}
