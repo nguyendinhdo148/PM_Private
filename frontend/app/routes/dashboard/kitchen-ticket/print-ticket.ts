@@ -98,6 +98,12 @@ const TICKET_CSS = `
   .note { font-size: 14px; line-height: 1.15; font-weight: 400; white-space: pre-wrap; }
 `;
 
+/** Chiều dài giấy cho một phiếu (+0,5mm để không tràn sang trang trắng). */
+const ticketHeightMm = (ticket: HTMLElement) => {
+  const contentMm = Math.ceil((ticket.getBoundingClientRect().height * MM_PER_PX + 0.5) * 10) / 10;
+  return Math.max(contentMm, MIN_HEIGHT_MM);
+};
+
 /** Vẽ các phiếu vào `doc`, mỗi phiếu một trang: ngang 80mm, dọc dài theo nội dung. */
 export const renderTicket = (doc: Document, tableName: string, items: TicketItem[]) => {
   const el = (className: string, text = "") => {
@@ -135,17 +141,16 @@ export const renderTicket = (doc: Document, tableName: string, items: TicketItem
   });
   doc.body.replaceChildren(...tickets);
 
-  // CSS không hỗ trợ "80mm auto" nên phải đo chiều cao thật (+0,5mm để không tràn sang trang trắng).
+  // CSS không hỗ trợ "80mm auto" nên phải đo chiều cao thật.
   // Máy in chỉ nhận một khổ giấy cho cả lượt in → các phiếu cùng lượt dùng chiều dài của phiếu dài nhất.
-  const tallest = Math.max(...tickets.map((t) => t.getBoundingClientRect().height));
-  const contentMm = Math.ceil((tallest * MM_PER_PX + 0.5) * 10) / 10;
-  addStyle(`@page { size: ${PAPER_WIDTH_MM}mm ${Math.max(contentMm, MIN_HEIGHT_MM)}mm; margin: 0; }`);
+  addStyle(`@page { size: ${PAPER_WIDTH_MM}mm ${Math.max(...tickets.map(ticketHeightMm))}mm; margin: 0; }`);
+  return tickets;
 };
 
 const FRAME_ID = "kitchen-ticket-frame";
 
-/** In phiếu qua iframe ẩn để không dính giao diện web. */
-export const printTicket = (tableName: string, items: TicketItem[]) => {
+/** Vẽ phiếu trong iframe ẩn để không dính giao diện web. */
+const renderInFrame = (tableName: string, items: TicketItem[]) => {
   // Chỉ dọn khung của lần in TRƯỚC. Không xoá ở "afterprint": khi chuyển sang hộp thoại in
   // của Windows, sự kiện này có thể chạy trước lúc in thật và làm mất phiếu.
   document.getElementById(FRAME_ID)?.remove();
@@ -166,7 +171,43 @@ export const printTicket = (tableName: string, items: TicketItem[]) => {
   );
   win.document.close();
 
-  renderTicket(win.document, tableName, items);
+  return { win, tickets: renderTicket(win.document, tableName, items) };
+};
+
+export const printTicket = (tableName: string, items: TicketItem[]) => {
+  const { win } = renderInFrame(tableName, items);
   win.focus();
   win.print();
+};
+
+/** Một file PDF cho cả lượt, mỗi phiếu một trang 80mm dài đúng theo phiếu đó. */
+export const createTicketPdf = async (tableName: string, items: TicketItem[]) => {
+  const [{ default: html2canvas }, { PDFDocument }] = await Promise.all([import("html2canvas-pro"), import("pdf-lib")]);
+  const { win, tickets } = renderInFrame(tableName, items);
+  await win.document.fonts.ready;
+
+  const PT_PER_MM = 72 / 25.4;
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`Phiếu bếp - Bàn ${tableName}`);
+  for (const ticket of tickets) {
+    // Gấp 4 lần 96dpi, dư nét cho máy in nhiệt 203dpi
+    const canvas = await html2canvas(ticket, { scale: 4, backgroundColor: "#ffffff", logging: false });
+    const image = await pdf.embedPng(canvas.toDataURL("image/png"));
+    const width = PAPER_WIDTH_MM * PT_PER_MM;
+    const height = ticketHeightMm(ticket) * PT_PER_MM;
+    const imageHeight = (image.height / image.width) * width;
+    pdf.addPage([width, height]).drawImage(image, { x: 0, y: height - imageHeight, width, height: imageHeight });
+  }
+  return pdf.save();
+};
+
+export const downloadTicketPdf = async (tableName: string, items: TicketItem[]) => {
+  const bytes = await createTicketPdf(tableName, items);
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
+  const time = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).replace(/\D/g, "");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Ban-${tableName.replace(/\s+/g, "")}-${time}.pdf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };

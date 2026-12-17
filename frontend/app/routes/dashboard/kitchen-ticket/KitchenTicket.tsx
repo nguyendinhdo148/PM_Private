@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChefHat, History, Layers, ListPlus, Loader2, Minus, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ChefHat, FileDown, History, Layers, ListPlus, Loader2, Minus, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchData, patchData, postData } from "@/lib/fetch-util";
 import { DishManagerDialog, type Dish } from "./DishManagerDialog";
 import { PrintConfirmDialog } from "./PrintConfirmDialog";
-import { groupLines, printTicket, setTitle, toTicketItems, type TicketItem, type TicketLine } from "./print-ticket";
+import { downloadTicketPdf, groupLines, printTicket, setTitle, toTicketItems, type TicketItem, type TicketLine } from "./print-ticket";
 import { filterByName } from "./search";
 import { formatPrice, SetManagerDialog, type SetMenu } from "./SetManagerDialog";
 import { SetTicketCard } from "./SetTicketCard";
@@ -27,6 +27,9 @@ interface PrintJob {
   draftTableId?: string;
 }
 
+type PrintMode = "pdf" | "direct";
+const PRINT_MODE_KEY = "kitchen-print-mode";
+
 const NO_LINES: TicketLine[] = [];
 
 export default function KitchenTicket() {
@@ -37,6 +40,14 @@ export default function KitchenTicket() {
   // Phiếu set đang mở để xem / đổi món; các phiếu khác thu gọn
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  // Nhớ theo từng máy: máy POS này xuất PDF, máy khác có thể in trực tiếp
+  const [printMode, setPrintMode] = useState<PrintMode>(() =>
+    typeof window !== "undefined" && localStorage.getItem(PRINT_MODE_KEY) === "direct" ? "direct" : "pdf",
+  );
+  const changePrintMode = (mode: PrintMode) => {
+    localStorage.setItem(PRINT_MODE_KEY, mode);
+    setPrintMode(mode);
+  };
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isManaging, setIsManaging] = useState(false);
   const [isManagingSets, setIsManagingSets] = useState(false);
@@ -140,11 +151,17 @@ export default function KitchenTicket() {
 
   const removeLine = (id: string) => setLines((prev) => prev.filter((l) => l.id !== id));
 
-  const print = (tableName: string, items: TicketItem[]) => {
+  const print = async (tableName: string, items: TicketItem[]) => {
     try {
-      printTicket(tableName, items);
-    } catch {
-      toast.error("Không mở được cửa sổ in, vui lòng thử lại.");
+      if (printMode === "pdf") {
+        await downloadTicketPdf(tableName, items);
+        toast.success("Đã tải PDF. Mở file rồi bấm Ctrl + P một lần để in hết.");
+      } else {
+        printTicket(tableName, items);
+      }
+    } catch (error) {
+      console.error("Print error:", error);
+      toast.error(printMode === "pdf" ? "Không tạo được file PDF, vui lòng thử lại." : "Không mở được cửa sổ in, vui lòng thử lại.");
     }
   };
 
@@ -456,9 +473,28 @@ export default function KitchenTicket() {
 
             <div className="space-y-2 border-t border-slate-100 p-4">
               <Button onClick={handleSend} disabled={!lines.length || printJob !== null} className="h-11 w-full bg-blue-600 text-base hover:bg-blue-700">
-                <Printer className="size-5" /> Gửi {groups.length > 1 ? `${groups.length} phiếu` : "phiếu"}
+                {printMode === "pdf" ? <FileDown className="size-5" /> : <Printer className="size-5" />}
+                {printMode === "pdf" ? "Xuất PDF" : "Gửi"} {groups.length > 1 ? `${groups.length} phiếu` : "phiếu"}
               </Button>
-              <p className="text-center text-xs text-slate-500">Đổi máy in: trong cửa sổ in, bấm ô tên máy in → “Xem thêm” (See more)</p>
+              <div className="flex items-center justify-center gap-3 text-xs text-slate-600" role="radiogroup" aria-label="Cách in">
+                {(
+                  [
+                    ["pdf", "Xuất PDF"],
+                    ["direct", "In trực tiếp"],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <label key={mode} className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="radio"
+                      name="print-mode"
+                      className="accent-blue-600"
+                      checked={printMode === mode}
+                      onChange={() => changePrintMode(mode)}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
             </div>
           </section>
         </div>
