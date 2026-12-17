@@ -31,17 +31,3 @@ export const createTicket = async (req, res) => {
     handleError(res, error);
   }
 };
-
-export const markTicketSent = async (req, res) => {
-  try {
-    const ticket = await KitchenTicket.findByIdAndUpdate(
-      req.params.id,
-      { status: "sent", sentAt: new Date() },
-      { new: true },
-    );
-    if (!ticket) return res.status(404).json({ message: "Không tìm thấy phiếu." });
-    res.json(ticket);
-  } catch (error) {
-    handleError(res, error);
-  }
-};

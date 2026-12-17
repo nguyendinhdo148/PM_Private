@@ -17,8 +17,6 @@ const kitchenTicketSchema = new mongoose.Schema(
         setNo: { type: Number, default: 0 },
       },
     ],
-    status: { type: String, enum: ["unsent", "sent"], default: "unsent" },
-    sentAt: { type: Date, default: null },
     createdBy: {
       id: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
       name: String,

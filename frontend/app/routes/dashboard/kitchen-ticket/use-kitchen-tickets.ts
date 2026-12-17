@@ -6,8 +6,6 @@ export interface KitchenTicketRecord {
   _id: string;
   tableName: string;
   items: TicketItem[];
-  status: "unsent" | "sent";
-  sentAt: string | null;
   createdBy?: { name?: string };
   createdAt: string;
 }

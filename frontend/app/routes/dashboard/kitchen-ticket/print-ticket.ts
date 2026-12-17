@@ -89,14 +89,27 @@ const TICKET_CSS = `
   .row:last-child { border-bottom: 0; }
   .head { padding: 0; border-bottom: 1.5px solid #000; font-size: 10px; line-height: 1.2; font-weight: 700; }
   .table { font-size: 22px; line-height: 1.05; font-weight: 700; text-align: center; }
-  .set { margin-bottom: 0.5mm; font-size: 18px; line-height: 1.1; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
-  .no { flex: none; min-width: 6mm; }
+  .set { font-size: 18px; line-height: 1.1; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+  .time { margin: 0.5mm 0; font-size: 13px; line-height: 1.15; font-weight: 700; text-align: center; }
+  .no { flex: none; width: 7mm; text-align: center; }
   .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .qty { flex: none; min-width: 8mm; text-align: right; }
   .item { font-size: 17px; line-height: 1.15; font-weight: 700; }
   .item .qty { font-size: 19px; line-height: 1.03; }
   .note { font-size: 14px; line-height: 1.15; font-weight: 400; white-space: pre-wrap; }
 `;
+
+/** Nội dung một lượt gửi: in ra một hay nhiều phiếu của cùng một bàn. */
+export interface TicketBatch {
+  tableName: string;
+  items: TicketItem[];
+  sentAt: Date;
+}
+
+const formatSentAt = (date: Date) => {
+  const time = date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return `${time} ${date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
+};
 
 /** Chiều dài giấy cho một phiếu (+0,5mm để không tràn sang trang trắng). */
 const ticketHeightMm = (ticket: HTMLElement) => {
@@ -105,7 +118,7 @@ const ticketHeightMm = (ticket: HTMLElement) => {
 };
 
 /** Vẽ các phiếu vào `doc`, mỗi phiếu một trang: ngang 80mm, dọc dài theo nội dung. */
-export const renderTicket = (doc: Document, tableName: string, items: TicketItem[]) => {
+export const renderTicket = (doc: Document, { tableName, items, sentAt }: TicketBatch) => {
   const el = (className: string, text = "") => {
     const node = doc.createElement("div");
     node.className = className;
@@ -124,16 +137,17 @@ export const renderTicket = (doc: Document, tableName: string, items: TicketItem
     const row = el("row item");
     const main = el("main", name);
     if (note) main.append(el("note", `Ghi chú: ${note}`));
-    row.append(el("no", `${index + 1}.`), main, el("qty", String(quantity)));
+    row.append(el("no", `${index + 1}`), main, el("qty", String(quantity)));
     return row;
   };
   const tickets = splitTickets(items).map((ticket) => {
     const page = el("ticket");
     const head = el("row head");
-    head.append(el("main", "TÊN MÓN"), el("qty", "SL"));
+    head.append(el("no", "STT"), el("main", "TÊN MÓN"), el("qty", "SL"));
     page.append(
       el("table", `Bàn ${tableName}`),
       el("set", ticket.title.toLocaleUpperCase("vi")),
+      el("time", formatSentAt(sentAt)),
       head,
       ...ticket.items.map(toRow),
     );
@@ -150,7 +164,7 @@ export const renderTicket = (doc: Document, tableName: string, items: TicketItem
 const FRAME_ID = "kitchen-ticket-frame";
 
 /** Vẽ phiếu trong iframe ẩn để không dính giao diện web. */
-const renderInFrame = (tableName: string, items: TicketItem[]) => {
+const renderInFrame = (batch: TicketBatch) => {
   // Chỉ dọn khung của lần in TRƯỚC. Không xoá ở "afterprint": khi chuyển sang hộp thoại in
   // của Windows, sự kiện này có thể chạy trước lúc in thật và làm mất phiếu.
   document.getElementById(FRAME_ID)?.remove();
@@ -171,24 +185,24 @@ const renderInFrame = (tableName: string, items: TicketItem[]) => {
   );
   win.document.close();
 
-  return { win, tickets: renderTicket(win.document, tableName, items) };
+  return { win, tickets: renderTicket(win.document, batch) };
 };
 
-export const printTicket = (tableName: string, items: TicketItem[]) => {
-  const { win } = renderInFrame(tableName, items);
+export const printTicket = (batch: TicketBatch) => {
+  const { win } = renderInFrame(batch);
   win.focus();
   win.print();
 };
 
 /** Một file PDF cho cả lượt, mỗi phiếu một trang 80mm dài đúng theo phiếu đó. */
-export const createTicketPdf = async (tableName: string, items: TicketItem[]) => {
+export const createTicketPdf = async (batch: TicketBatch) => {
   const [{ default: html2canvas }, { PDFDocument }] = await Promise.all([import("html2canvas-pro"), import("pdf-lib")]);
-  const { win, tickets } = renderInFrame(tableName, items);
+  const { win, tickets } = renderInFrame(batch);
   await win.document.fonts.ready;
 
   const PT_PER_MM = 72 / 25.4;
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Phiếu bếp - Bàn ${tableName}`);
+  pdf.setTitle(`Phiếu bếp - Bàn ${batch.tableName}`);
   for (const ticket of tickets) {
     // Gấp 4 lần 96dpi, dư nét cho máy in nhiệt 203dpi
     const canvas = await html2canvas(ticket, { scale: 4, backgroundColor: "#ffffff", logging: false });
@@ -201,13 +215,13 @@ export const createTicketPdf = async (tableName: string, items: TicketItem[]) =>
   return pdf.save();
 };
 
-export const downloadTicketPdf = async (tableName: string, items: TicketItem[]) => {
-  const bytes = await createTicketPdf(tableName, items);
+export const downloadTicketPdf = async (batch: TicketBatch) => {
+  const bytes = await createTicketPdf(batch);
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
   const time = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).replace(/\D/g, "");
   const link = document.createElement("a");
   link.href = url;
-  link.download = `Ban-${tableName.replace(/\s+/g, "")}-${time}.pdf`;
+  link.download = `Ban-${batch.tableName.replace(/\s+/g, "")}-${time}.pdf`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };

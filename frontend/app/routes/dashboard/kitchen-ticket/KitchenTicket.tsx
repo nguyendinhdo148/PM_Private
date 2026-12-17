@@ -4,28 +4,16 @@ import { ArrowLeft, ChefHat, FileDown, History, Layers, ListPlus, Loader2, Minus
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetchData, patchData, postData } from "@/lib/fetch-util";
+import { fetchData, postData } from "@/lib/fetch-util";
 import { DishManagerDialog, type Dish } from "./DishManagerDialog";
-import { PrintConfirmDialog } from "./PrintConfirmDialog";
-import { downloadTicketPdf, groupLines, printTicket, setTitle, toTicketItems, type TicketItem, type TicketLine } from "./print-ticket";
+import { downloadTicketPdf, groupLines, printTicket, setTitle, toTicketItems, type TicketBatch, type TicketLine } from "./print-ticket";
 import { filterByName } from "./search";
 import { formatPrice, SetManagerDialog, type SetMenu } from "./SetManagerDialog";
 import { SetTicketCard } from "./SetTicketCard";
 import { TableMap, type DiningTable } from "./TableMap";
 import { TicketHistoryDialog } from "./TicketHistoryDialog";
-import { todayKey, useKitchenTickets, type KitchenTicketRecord } from "./use-kitchen-tickets";
 
 const newLineId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-/** Phiếu vừa mở cửa sổ in, đang chờ xác nhận đã in hay chưa. */
-interface PrintJob {
-  tableName: string;
-  items: TicketItem[];
-  /** Id trong lịch sử; null nếu không lưu được */
-  savedId: Promise<string | null>;
-  /** Có khi gửi phiếu mới, để xoá phần chọn dở của bàn */
-  draftTableId?: string;
-}
 
 type PrintMode = "pdf" | "direct";
 const PRINT_MODE_KEY = "kitchen-print-mode";
@@ -39,7 +27,7 @@ export default function KitchenTicket() {
   const [drafts, setDrafts] = useState<Record<string, TicketLine[]>>({});
   // Phiếu set đang mở để xem / đổi món; các phiếu khác thu gọn
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
-  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
+  const [isSending, setIsSending] = useState(false);
   // Nhớ theo từng máy: máy POS này xuất PDF, máy khác có thể in trực tiếp
   const [printMode, setPrintMode] = useState<PrintMode>(() =>
     typeof window !== "undefined" && localStorage.getItem(PRINT_MODE_KEY) === "direct" ? "direct" : "pdf",
@@ -54,10 +42,6 @@ export default function KitchenTicket() {
   const [tab, setTab] = useState<"set" | "single">("set");
 
   const queryClient = useQueryClient();
-  const refreshHistory = () => queryClient.invalidateQueries({ queryKey: ["kitchen-tickets"] });
-  const { data: todayTickets = [] } = useKitchenTickets(todayKey());
-  const unsentCount = todayTickets.filter((t) => t.status === "unsent").length;
-
   const tableId = activeTable?.id ?? "";
   const lines = drafts[tableId] ?? NO_LINES;
   const setLines = (update: (lines: TicketLine[]) => TicketLine[]) =>
@@ -151,73 +135,41 @@ export default function KitchenTicket() {
 
   const removeLine = (id: string) => setLines((prev) => prev.filter((l) => l.id !== id));
 
-  const print = async (tableName: string, items: TicketItem[]) => {
+  /** Trả về false nếu không xuất / in được. */
+  const print = async (batch: TicketBatch) => {
     try {
-      if (printMode === "pdf") {
-        await downloadTicketPdf(tableName, items);
-        toast.success("Đã tải PDF. Mở file rồi bấm Ctrl + P một lần để in hết.");
-      } else {
-        printTicket(tableName, items);
-      }
+      if (printMode === "pdf") await downloadTicketPdf(batch);
+      else printTicket(batch);
+      return true;
     } catch (error) {
       console.error("Print error:", error);
       toast.error(printMode === "pdf" ? "Không tạo được file PDF, vui lòng thử lại." : "Không mở được cửa sổ in, vui lòng thử lại.");
+      return false;
     }
   };
 
-  const markSent = async (id: string) => {
+  // Lưu lịch sử chạy nền: mạng chậm hay lỗi cũng không được chặn việc in xuống bếp
+  const saveHistory = async ({ tableName, items }: TicketBatch) => {
     try {
-      await patchData(`/kitchen-tickets/${id}/sent`, {});
+      await postData("/kitchen-tickets", { tableName, items });
+      queryClient.invalidateQueries({ queryKey: ["kitchen-tickets"] });
     } catch {
-      toast.error("Chưa cập nhật được trạng thái phiếu. Mở Lịch sử để đánh dấu lại.");
+      toast.error(`Không lưu được phiếu bàn ${tableName} vào lịch sử.`);
     }
-    refreshHistory();
   };
 
-  // Lưu "Chưa gửi" trước, rồi in, rồi hỏi lại để chuyển thành "Đã gửi".
-  // Mạng chậm hay lỗi cũng không được chặn việc in xuống bếp.
-  const handleSend = () => {
-    if (!activeTable || !lines.length || printJob) return;
-    const { id: draftTableId, name: tableName } = activeTable;
-    const items = toTicketItems(lines);
-    const savedId = postData<KitchenTicketRecord>("/kitchen-tickets", { tableName, items }).then(
-      (ticket) => ticket._id,
-      () => null,
-    );
-    setPrintJob({ tableName, items, savedId, draftTableId });
-    // Cửa sổ in làm trang đứng lại → chờ một nhịp cho yêu cầu lưu kịp đi
-    setTimeout(() => print(tableName, items), 150);
-  };
-
-  const handleHistoryPrint = (ticket: KitchenTicketRecord) => {
-    if (ticket.status === "unsent") {
-      setPrintJob({ tableName: ticket.tableName, items: ticket.items, savedId: Promise.resolve(ticket._id) });
+  const handleSend = async () => {
+    if (!activeTable || !lines.length || isSending) return;
+    const sentTableId = activeTable.id;
+    const batch: TicketBatch = { tableName: activeTable.name, items: toTicketItems(lines), sentAt: new Date() };
+    setIsSending(true);
+    // In trước, in được mới lưu: lỗi thì món vẫn còn ở bàn để bấm lại, không lưu trùng
+    if (await print(batch)) {
+      saveHistory(batch);
+      setDrafts((prev) => ({ ...prev, [sentTableId]: NO_LINES }));
+      setActiveTable((current) => (current?.id === sentTableId ? null : current));
     }
-    print(ticket.tableName, ticket.items);
-  };
-
-  const handlePrintAnswer = async (printed: boolean) => {
-    if (!printJob) return;
-    const { savedId, draftTableId } = printJob;
-    setPrintJob(null);
-    // In xong thì dọn bàn ngay, không chờ mạng
-    const clearDraft = () => {
-      if (!draftTableId) return;
-      setDrafts((prev) => ({ ...prev, [draftTableId]: NO_LINES }));
-      setActiveTable((current) => (current?.id === draftTableId ? null : current));
-    };
-    if (printed) clearDraft();
-
-    const id = await savedId;
-    if (id && printed) await markSent(id);
-    else if (id) {
-      clearDraft();
-      refreshHistory();
-    } else {
-      toast.error(
-        printed ? "Phiếu đã in nhưng không lưu được vào lịch sử." : "Không lưu được phiếu, món vẫn còn ở bàn để gửi lại.",
-      );
-    }
+    setIsSending(false);
   };
 
   return (
@@ -241,9 +193,6 @@ export default function KitchenTicket() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setIsHistoryOpen(true)}>
             <History className="size-4" /> Lịch sử phiếu
-            {unsentCount > 0 && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">{unsentCount} chưa gửi</span>
-            )}
           </Button>
           <Button variant="outline" onClick={() => setIsManagingSets(true)}>
             <Layers className="size-4" /> Set menu
@@ -472,8 +421,14 @@ export default function KitchenTicket() {
             )}
 
             <div className="space-y-2 border-t border-slate-100 p-4">
-              <Button onClick={handleSend} disabled={!lines.length || printJob !== null} className="h-11 w-full bg-blue-600 text-base hover:bg-blue-700">
-                {printMode === "pdf" ? <FileDown className="size-5" /> : <Printer className="size-5" />}
+              <Button onClick={handleSend} disabled={!lines.length || isSending} className="h-11 w-full bg-blue-600 text-base hover:bg-blue-700">
+                {isSending ? (
+                  <Loader2 className="size-5 animate-spin" />
+                ) : printMode === "pdf" ? (
+                  <FileDown className="size-5" />
+                ) : (
+                  <Printer className="size-5" />
+                )}
                 {printMode === "pdf" ? "Xuất PDF" : "Gửi"} {groups.length > 1 ? `${groups.length} phiếu` : "phiếu"}
               </Button>
               <div className="flex items-center justify-center gap-3 text-xs text-slate-600" role="radiogroup" aria-label="Cách in">
@@ -505,16 +460,9 @@ export default function KitchenTicket() {
       {isHistoryOpen && (
         <TicketHistoryDialog
           onClose={() => setIsHistoryOpen(false)}
-          onPrint={handleHistoryPrint}
-          onPrintOne={print}
-          onMarkSent={(ticket) => markSent(ticket._id)}
+          onPrint={(ticket, items) => print({ tableName: ticket.tableName, items, sentAt: new Date(ticket.createdAt) })}
         />
       )}
-      <PrintConfirmDialog
-        tableName={printJob?.tableName ?? null}
-        onPrintAgain={() => printJob && print(printJob.tableName, printJob.items)}
-        onAnswer={handlePrintAnswer}
-      />
       <DishManagerDialog open={isManaging} onOpenChange={setIsManaging} dishes={dishes} onChanged={refetch} />
       <SetManagerDialog
         open={isManagingSets}
