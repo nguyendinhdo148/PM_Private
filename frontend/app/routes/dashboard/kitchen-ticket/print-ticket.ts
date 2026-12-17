@@ -142,9 +142,15 @@ export const renderTicket = (doc: Document, tableName: string, items: TicketItem
   addStyle(`@page { size: ${PAPER_WIDTH_MM}mm ${Math.max(contentMm, MIN_HEIGHT_MM)}mm; margin: 0; }`);
 };
 
+const FRAME_ID = "kitchen-ticket-frame";
+
 /** In phiếu qua iframe ẩn để không dính giao diện web. */
 export const printTicket = (tableName: string, items: TicketItem[]) => {
+  // Chỉ dọn khung của lần in TRƯỚC. Không xoá ở "afterprint": khi chuyển sang hộp thoại in
+  // của Windows, sự kiện này có thể chạy trước lúc in thật và làm mất phiếu.
+  document.getElementById(FRAME_ID)?.remove();
   const iframe = document.createElement("iframe");
+  iframe.id = FRAME_ID;
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = `position:fixed;left:-10000px;top:0;width:${PAPER_WIDTH_MM}mm;height:100mm;border:0`;
   document.body.append(iframe);
@@ -161,7 +167,6 @@ export const printTicket = (tableName: string, items: TicketItem[]) => {
   win.document.close();
 
   renderTicket(win.document, tableName, items);
-  win.addEventListener("afterprint", () => setTimeout(() => iframe.remove(), 0));
   win.focus();
   win.print();
 };
