@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { Workspace } from "@/types";
 import {
+  ChefHat,
   FileWarning,
   FolderTree,
   GlassWater,
@@ -33,6 +34,7 @@ export const MAIN_NAV_ITEMS: NavItem[] = [
   { title: "Hệ Thống Hủy Món", href: "/cancel-report", icon: FileWarning },
   { title: "GUI Rượu", href: "/gui-ruou", icon: Wine, roles: ["bar", "admin"] },
   { title: "Quản lý Quỹ", href: "/fund-management", icon: Wallet, roles: ["manager", "admin"] },
+  { title: "Phiếu Bếp", href: "/kitchen-ticket", icon: ChefHat },
   { title: "Messenger", href: "/achieved", icon: MessageCircle },
   { title: "Settings", href: "/settings", icon: Settings },
 ];

@@ -16,6 +16,9 @@ import invoiceRoutes from "./invoice.js";
 import staffRoutes from "./staff.js";
 import tipRoutes from "./tip.js";
 import fundRoutes from "./fund.js";
+import dishRoutes from "./dish.js";
+import setMenuRoutes from "./setMenu.js";
+import kitchenTicketRoutes from "./kitchenTicket.js";
 import wineCommissionRoutes from "./wineCommission.js";
 import cancelReportRoutes from "./cancelReport.js";
 import bottleKeepRoutes from "./bottleKeep.js";
@@ -47,6 +50,9 @@ router.use("/invoices", invoiceRoutes);
 router.use("/tips", tipRoutes);
 router.use("/staff", staffRoutes);
 router.use("/funds", fundRoutes);
+router.use("/dishes", dishRoutes);
+router.use("/set-menus", setMenuRoutes);
+router.use("/kitchen-tickets", kitchenTicketRoutes);
 router.use("/attendance", attendanceRoutes);
 
 // Hoa hồng rượu

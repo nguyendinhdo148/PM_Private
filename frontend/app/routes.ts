@@ -110,6 +110,11 @@ export default [
       "routes/dashboard/fund-management.tsx",
     ),
 
+    route(
+      "kitchen-ticket",
+      "routes/dashboard/kitchen-ticket/KitchenTicket.tsx",
+    ),
+
     route("achieved", "routes/dashboard/achieved.tsx"),
     route("settings", "routes/dashboard/settings.tsx"),
   ]),
