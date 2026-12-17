@@ -83,18 +83,19 @@ const TICKET_CSS = `
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: ${PAPER_WIDTH_MM}mm; background: #fff; color: #000; }
   body { font-family: Arial, Helvetica, sans-serif; }
-  .ticket { padding: 3mm 4mm; }
+  .ticket { padding: 1mm 4mm; }
   .ticket + .ticket { break-before: page; }
-  .row { display: flex; gap: 2mm; padding: 2mm 0; border-bottom: 1px dashed #000; break-inside: avoid; }
-  .head { padding-top: 0; border-bottom: 2px solid #000; font-size: 12px; font-weight: 700; }
-  .table { font-size: 26px; line-height: 1.1; font-weight: 700; text-align: center; }
-  .set { margin: 1.5mm 0 3mm; font-size: 20px; line-height: 1.2; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+  .row { display: flex; gap: 1.5mm; padding: 0.7mm 0; border-bottom: 1px dashed #000; break-inside: avoid; }
+  .row:last-child { border-bottom: 0; }
+  .head { padding: 0; border-bottom: 1.5px solid #000; font-size: 10px; line-height: 1.2; font-weight: 700; }
+  .table { font-size: 22px; line-height: 1.05; font-weight: 700; text-align: center; }
+  .set { margin-bottom: 0.5mm; font-size: 18px; line-height: 1.1; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
   .no { flex: none; min-width: 6mm; }
   .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .qty { flex: none; min-width: 10mm; text-align: right; }
-  .item { font-size: 18px; line-height: 1.25; font-weight: 700; }
-  .item .qty { font-size: 22px; line-height: 1.05; }
-  .note { margin-top: 1mm; font-size: 15px; font-weight: 400; white-space: pre-wrap; }
+  .qty { flex: none; min-width: 8mm; text-align: right; }
+  .item { font-size: 17px; line-height: 1.15; font-weight: 700; }
+  .item .qty { font-size: 19px; line-height: 1.03; }
+  .note { font-size: 14px; line-height: 1.15; font-weight: 400; white-space: pre-wrap; }
 `;
 
 /** Vẽ các phiếu vào `doc`, mỗi phiếu một trang: ngang 80mm, dọc dài theo nội dung. */
@@ -134,10 +135,10 @@ export const renderTicket = (doc: Document, tableName: string, items: TicketItem
   });
   doc.body.replaceChildren(...tickets);
 
-  // CSS không hỗ trợ "80mm auto" nên phải đo chiều cao thật (+1mm để không tràn sang trang trắng).
+  // CSS không hỗ trợ "80mm auto" nên phải đo chiều cao thật (+0,5mm để không tràn sang trang trắng).
   // Máy in chỉ nhận một khổ giấy cho cả lượt in → các phiếu cùng lượt dùng chiều dài của phiếu dài nhất.
   const tallest = Math.max(...tickets.map((t) => t.getBoundingClientRect().height));
-  const contentMm = Math.ceil(tallest * MM_PER_PX) + 1;
+  const contentMm = Math.ceil((tallest * MM_PER_PX + 0.5) * 10) / 10;
   addStyle(`@page { size: ${PAPER_WIDTH_MM}mm ${Math.max(contentMm, MIN_HEIGHT_MM)}mm; margin: 0; }`);
 };
 

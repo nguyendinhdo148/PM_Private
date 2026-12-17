@@ -458,7 +458,7 @@ export default function KitchenTicket() {
               <Button onClick={handleSend} disabled={!lines.length || printJob !== null} className="h-11 w-full bg-blue-600 text-base hover:bg-blue-700">
                 <Printer className="size-5" /> Gửi {groups.length > 1 ? `${groups.length} phiếu` : "phiếu"}
               </Button>
-              <p className="text-center text-xs text-slate-500">Chọn máy in ở mục “Máy in đích” trong cửa sổ in</p>
+              <p className="text-center text-xs text-slate-500">Đổi máy in: trong cửa sổ in, bấm ô tên máy in → “Xem thêm” (See more)</p>
             </div>
           </section>
         </div>
