@@ -25,6 +25,7 @@ import bottleKeepRoutes from "./bottleKeep.js";
 import aiRoutes from "./ai-routes.js";
 import employeeRoutes from "./employee.js";
 import attendanceRoutes from "./attendance.js";
+import cowRoutes from "./cow.js";
 
 import trainingLessonRoutes from "./trainingLessons.js";
 import trainingCourseRoutes from "./trainingCourses.js";
@@ -54,6 +55,7 @@ router.use("/dishes", dishRoutes);
 router.use("/set-menus", setMenuRoutes);
 router.use("/kitchen-tickets", kitchenTicketRoutes);
 router.use("/attendance", attendanceRoutes);
+router.use("/cows", cowRoutes);
 
 // Hoa hồng rượu
 router.use("/wine-commission", wineCommissionRoutes);

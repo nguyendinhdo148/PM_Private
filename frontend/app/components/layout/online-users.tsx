@@ -1,5 +1,6 @@
 import { usePresence, type PresenceUser } from "@/provider/presence-context";
 import { openBattleship } from "./battleship/rules";
+import { openFarm } from "./farm";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -128,7 +129,10 @@ export const OnlineUsers = () => {
             </>
           )}
         </div>
-        <div className="border-t border-slate-100 p-2">
+        <div className="grid grid-cols-2 gap-1 border-t border-slate-100 p-2">
+          <DropdownMenuItem onSelect={openFarm} className="cursor-pointer justify-center py-2 text-xs font-semibold text-blue-700">
+            Nuôi bò
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => openBattleship()} className="cursor-pointer justify-center py-2 text-xs font-semibold text-blue-700">
             Bắn tàu với máy
           </DropdownMenuItem>

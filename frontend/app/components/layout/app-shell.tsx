@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { BallToy } from "./ball-toy";
 import { Battleship } from "./battleship";
+import { FarmLauncher } from "./farm";
 import { HeaderActions } from "./header-actions";
 import { isNavItemActive, type NavGroup } from "./nav-items";
 import { QuickSearch } from "./quick-search";
@@ -227,6 +228,7 @@ export const AppShell = ({ groups, children, classicContent = false }: AppShellP
 
       <BallToy />
       <Battleship />
+      <FarmLauncher />
     </div>
   );
 };

@@ -17,7 +17,7 @@ import { FLEET, openBattleship, randomFleet, shipOf, sunkShips, type GameView, t
 import { useBattleship } from "./use-battleship";
 import "./battleship.css";
 
-const CHIP = "soft-press pointer-events-auto fixed left-3 z-40 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold print:hidden";
+const CHIP = "soft-press pointer-events-auto fixed left-3 z-40 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold print:hidden min-[651px]:[@media(max-height:760px)]:h-9 min-[651px]:[@media(max-height:760px)]:bottom-[56px]";
 
 /** Dòng tình hình ở đầu bàn chơi */
 const statusOf = (view: GameView, name: string): [title: string, hint: string] => {
@@ -67,13 +67,13 @@ export const Battleship = () => {
       {/* ================= NÚT Ở GÓC ================= */}
       {view && !open ? (
         <button type="button" onClick={() => setOpen(true)} className={cn(CHIP, "bottom-24 flex min-[651px]:bottom-[62px]", needsMe ? "soft-primary" : "soft-raised-sm text-slate-700")}>
-          <ShipIcon className="size-3" /> {view.phase === "over" ? "Xong ván" : placing ? "Xếp tàu" : view.myTurn && view.phase === "play" ? "Lượt bạn!" : `Chờ ${name}`}
+          <ShipIcon className="size-3" /> <span className="min-[651px]:[@media(max-height:760px)]:sr-only">{view.phase === "over" ? "Xong ván" : placing ? "Xếp tàu" : view.myTurn && view.phase === "play" ? "Lượt bạn!" : `Chờ ${name}`}</span>
         </button>
       ) : !view ? (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" title="Chơi bắn tàu" className={cn(CHIP, "soft-raised-sm bottom-[62px] hidden text-slate-700 min-[651px]:flex")}>
-              <ShipIcon className="size-3" /> Bắn tàu
+              <ShipIcon className="size-3" /> <span className="[@media(max-height:760px)]:sr-only">Bắn tàu</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="w-60">
