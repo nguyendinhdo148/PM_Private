@@ -38,7 +38,7 @@
 /* Dock */
 .sx-dock-pos { position: absolute; z-index: 2; left: var(--dock-left); top: 50%; width: 134px; height: 720px; transform: translateY(-50%); pointer-events: none; }
 .sx-dock { position: relative; width: 134px; height: 720px; transform: scale(calc(var(--dock-scale) * var(--detail))); transform-origin: left center; pointer-events: auto; }
-.sx-dock-outline { position: absolute; inset: 0; width: 134px; height: 720px; overflow: visible; pointer-events: none; filter: drop-shadow(5px 8px 7px var(--soft-shade)) drop-shadow(-4px -4px 6px var(--soft-highlight)); }
+.sx-dock-outline { position: absolute; inset: 0; width: 134px; height: 720px; overflow: visible; pointer-events: none; filter: drop-shadow(4px 6px 5px var(--soft-shade)); }
 .sx-dock-outline path { fill: url(#sx-dock-face); stroke: url(#sx-edge); stroke-width: 2.8; }
 .sx-tabs { position: absolute; z-index: 2; inset: 0; }
 .sx-stack { position: absolute; left: 24px; top: 113px; display: grid; gap: 66px; }
@@ -50,7 +50,7 @@
   width: 46px;
   height: 46px;
   padding: 0;
-  border: 1px solid transparent;
+  border: 1px solid; border-color: var(--soft-raised-edge);
   border-radius: 50%;
   color: var(--soft-muted);
   background: var(--soft-raised-bg);
@@ -69,7 +69,7 @@
   content: "";
   position: absolute;
   inset: 3px;
-  border: 1px solid transparent;
+  border: 1px solid; border-color: var(--soft-recessed-edge);
   border-radius: inherit;
   background: var(--soft-recessed-bg);
   box-shadow: var(--soft-inset-shadow);
@@ -82,7 +82,7 @@
   top: 0;
   width: 72px;
   height: 72px;
-  border: 1px solid transparent;
+  border: 1px solid; border-color: var(--soft-raised-edge);
   border-radius: 50%;
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-frame-shadow);
@@ -99,7 +99,8 @@
   width: 64px;
   aspect-ratio: 1;
   padding: 0;
-  border: 1.5px solid transparent;
+  border: 1.5px solid;
+  border-color: var(--soft-raised-edge);
   border-radius: 50%;
   color: var(--soft-muted);
   background: var(--soft-raised-bg);
@@ -117,7 +118,7 @@
 
 /* Panel */
 .sx-panel { position: relative; width: 100%; height: 100%; border-radius: var(--panel-radius); }
-.sx-panel-outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(5px 13px 14px color-mix(in srgb, var(--soft-shade) 55%, transparent)); }
+.sx-panel-outline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; filter: drop-shadow(4px 8px 8px color-mix(in srgb, var(--soft-shade) 55%, transparent)); }
 .sx-panel-outline path { fill: var(--soft-surface); stroke: url(#sx-panel-edge); stroke-width: 1.5; stroke-linecap: round; }
 .sx-title {
   position: absolute;
@@ -144,12 +145,12 @@
 /* Global search in the top recess */
 .sx-search { --w: 200px; position: absolute; z-index: 8; top: 10px; left: var(--search-center, 55%); width: var(--w); max-width: var(--search-room, 400px); transform: translateX(-50%); transition: width 0.3s cubic-bezier(0.22, 0.8, 0.2, 1); }
 .sx-search.is-open { --w: 400px; }
-.sx-search-field { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 15px; border: 1px solid transparent; border-radius: 99px; background: var(--soft-recessed-bg); box-shadow: var(--soft-well-shadow); cursor: text; color: var(--soft-muted); }
+.sx-search-field { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 15px; border: 1px solid; border-color: var(--soft-recessed-edge); border-radius: 99px; background: var(--soft-recessed-bg); box-shadow: var(--soft-well-shadow); cursor: text; color: var(--soft-muted); }
 .sx-search-field input { width: 100%; min-width: 0; height: 40px; border: 0; padding: 0; outline: 0; background: transparent; color: var(--soft-ink); font: inherit; }
 .sx-search-field input::placeholder { color: var(--soft-muted); }
-.sx-search-field kbd { flex-shrink: 0; padding: 3px 6px; border-radius: 7px; font: 11px inherit; font-family: inherit; color: var(--soft-muted); background: var(--soft-raised-bg); border: 1px solid transparent; box-shadow: var(--soft-button-shadow); white-space: nowrap; }
+.sx-search-field kbd { flex-shrink: 0; padding: 3px 6px; border-radius: 7px; font: 11px inherit; font-family: inherit; color: var(--soft-muted); background: var(--soft-raised-bg); border: 1px solid; border-color: var(--soft-raised-edge); box-shadow: var(--soft-button-shadow); white-space: nowrap; }
 .sx-search:focus-within .sx-search-field { border-color: var(--soft-focus); box-shadow: var(--soft-inset-shadow), 0 0 0 2px color-mix(in srgb, var(--soft-focus) 25%, transparent); }
-.sx-search-results { position: absolute; top: 56px; left: 0; right: 0; max-height: min(420px, 65svh); overflow: auto; padding: 8px; border: 1px solid transparent; border-radius: 19px; background: var(--soft-raised-bg); box-shadow: 12px 20px 40px -12px var(--soft-overlay-shade); animation: soft-pop 0.23s var(--soft-ease) both; transform-origin: top center; }
+.sx-search-results { position: absolute; top: 56px; left: 0; right: 0; max-height: min(420px, 65svh); overflow: auto; padding: 8px; border: 1px solid; border-color: var(--soft-raised-edge); border-radius: 19px; background: var(--soft-raised-bg); box-shadow: 12px 20px 40px -12px var(--soft-overlay-shade); animation: soft-pop 0.23s var(--soft-ease) both; transform-origin: top center; }
 .sx-search-option { display: flex; width: 100%; align-items: center; gap: 11px; padding: 11px 9px; border: 0; border-radius: 11px; background: transparent; color: var(--soft-ink); font-size: 13px; text-align: left; cursor: pointer; }
 .sx-search-option svg { width: 17px; height: 17px; color: var(--soft-muted); }
 .sx-search-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -169,7 +170,7 @@
 .sx-account-copy b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 650; letter-spacing: -0.015em; }
 .sx-account-toggle > svg { width: 14px; height: 14px; transition: transform 0.16s; color: var(--soft-muted); }
 .sx-account-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
-.sx-account-menu { position: absolute; top: calc(100% + 10px); right: 0; width: 220px; padding: 7px; border-radius: 16px; background: var(--soft-raised-bg); border: 1px solid transparent; box-shadow: 12px 20px 40px -12px var(--soft-overlay-shade); }
+.sx-account-menu { position: absolute; top: calc(100% + 10px); right: 0; width: 220px; padding: 7px; border-radius: 16px; background: var(--soft-raised-bg); border: 1px solid; border-color: var(--soft-raised-edge); box-shadow: 12px 20px 40px -12px var(--soft-overlay-shade); }
 .sx-account-action { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 10px 9px; border: 0; border-radius: 12px; color: var(--soft-ink); background: transparent; font-size: 14px; text-align: left; cursor: pointer; }
 .sx-account-action:hover { background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
 .sx-account-action svg { width: 20px; height: 20px; color: var(--soft-muted); }
@@ -210,7 +211,7 @@
   width: 31px;
   height: 31px;
   transform: translateY(-50%);
-  border: 1px solid transparent;
+  border: 1px solid; border-color: var(--soft-raised-edge);
   border-radius: 50%;
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-button-shadow);
@@ -223,7 +224,7 @@
   z-index: 0;
   top: 0;
   inset-inline: 0;
-  border: 1px solid transparent;
+  border: 1px solid; border-color: var(--soft-raised-edge);
   border-radius: 13px;
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-button-shadow);
@@ -283,7 +284,7 @@
     inset: 66px 14px auto auto;
     width: min(288px, calc(100% - 28px));
     max-height: calc(100% - 80px);
-    border: 1px solid transparent;
+    border: 1px solid; border-color: var(--soft-recessed-edge);
     border-radius: 22px;
     background: var(--soft-recessed-bg);
     box-shadow: var(--soft-well-shadow), 12px 20px 40px -12px var(--soft-overlay-shade);

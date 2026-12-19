@@ -1364,7 +1364,7 @@ export default function CancelReportPage() {
                   
                   <div className="w-full overflow-x-auto">
                     <Table>
-                      <TableHeader className="bg-slate-50/90 backdrop-blur-md sticky top-0 z-10 shadow-xs">
+                      <TableHeader className="bg-slate-50 sticky top-0 z-10 shadow-xs">
                         <TableRow className="border-b-slate-200">
                           <TableHead className="w-[80px] p-3 text-[10px] font-bold uppercase text-slate-500">Ngày</TableHead>
                           <TableHead className="w-[90px] p-3 text-[10px] font-bold uppercase text-slate-500 text-center">Loại</TableHead>

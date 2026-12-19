@@ -24,31 +24,30 @@
   --soft-accent-deep: #745522;
   --soft-focus: #a27b34;
 
-  --soft-raised-bg:
-    linear-gradient(148deg, var(--soft-face-light), var(--soft-face-shade)) padding-box,
-    linear-gradient(to bottom right, var(--soft-edge-light) 12%, var(--soft-rim) 54%, var(--soft-edge-shade) 94%) border-box;
-  --soft-recessed-bg:
-    linear-gradient(148deg, var(--soft-recess-shade), var(--soft-recess-light)) padding-box,
-    linear-gradient(to bottom right, var(--soft-edge-shade) 6%, var(--soft-rim) 46%, var(--soft-edge-light) 88%) border-box;
-  --soft-primary-bg:
-    linear-gradient(148deg, var(--soft-accent), var(--soft-accent-deep)) padding-box,
-    linear-gradient(to bottom right, #cbb58f 12%, var(--soft-accent) 54%, #4b3716 94%) border-box;
-  --soft-frame-shadow: 11px 13px 24px -7px var(--soft-shade), -9px -9px 20px -6px var(--soft-highlight);
-  --soft-card-shadow: 6px 8px 13px -5px var(--soft-shade), -4px -4px 11px -5px var(--soft-highlight);
-  --soft-button-shadow: 3px 4px 6px -2px var(--soft-shade), -2px -2px 5px -1px var(--soft-highlight);
-  --soft-button-hover: 4px 6px 8px -2px var(--soft-shade), -2px -2px 6px -1px var(--soft-highlight);
-  --soft-inset-shadow: inset 3px 4px 6px -2px var(--soft-shade), inset -2px -2px 5px -1px var(--soft-highlight);
-  --soft-well-shadow: inset 6px 7px 12px -3px var(--soft-shade), inset -5px -5px 11px -2px var(--soft-highlight);
+  /* Mặt nổi / chìm: màu trơn, viền một màu, khối nổi nhờ đổ bóng.
+     Không dùng gradient hay viền nhiều màu: Chrome phải vẽ lại mỗi lần cuộn, rất nặng. */
+  --soft-raised-bg: #f1ece3;
+  --soft-raised-edge: #e2dacc;
+  --soft-recessed-bg: #e7e1d6;
+  --soft-recessed-edge: #d6cdbd;
+  --soft-primary-bg: #84622a;
+  --soft-primary-edge: #6f5222;
+  --soft-frame-shadow: 9px 11px 18px -7px var(--soft-shade), -7px -7px 14px -6px var(--soft-highlight);
+  --soft-card-shadow: 5px 6px 10px -4px var(--soft-shade), -3px -3px 7px -4px var(--soft-highlight);
+  --soft-button-shadow: 2px 3px 5px -2px var(--soft-shade), -2px -2px 4px -2px var(--soft-highlight);
+  --soft-button-hover: 3px 5px 7px -2px var(--soft-shade), -2px -2px 5px -2px var(--soft-highlight);
+  --soft-inset-shadow: inset 2px 3px 4px -2px var(--soft-shade), inset -2px -2px 4px -2px var(--soft-highlight);
+  --soft-well-shadow: inset 4px 5px 8px -3px var(--soft-shade), inset -3px -3px 7px -3px var(--soft-highlight);
   --soft-popover-shadow: 12px 20px 40px -12px var(--soft-overlay-shade);
   --soft-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 /* ---------- Mặt phẳng dùng trực tiếp bằng class ---------- */
-.soft-raised { border: 1px solid transparent; background: var(--soft-raised-bg); box-shadow: var(--soft-card-shadow); }
-.soft-raised-sm { border: 1px solid transparent; background: var(--soft-raised-bg); box-shadow: var(--soft-button-shadow); }
-.soft-inset { border: 1px solid transparent; background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
-.soft-well { border: 1px solid transparent; background: var(--soft-recessed-bg); box-shadow: var(--soft-well-shadow); }
-.soft-primary { border: 1px solid transparent; color: #fffaf0; background: var(--soft-primary-bg); box-shadow: var(--soft-button-shadow); }
+.soft-raised { border: 1px solid; border-color: var(--soft-raised-edge); background: var(--soft-raised-bg); box-shadow: var(--soft-card-shadow); }
+.soft-raised-sm { border: 1px solid; border-color: var(--soft-raised-edge); background: var(--soft-raised-bg); box-shadow: var(--soft-button-shadow); }
+.soft-inset { border: 1px solid; border-color: var(--soft-recessed-edge); background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
+.soft-well { border: 1px solid; border-color: var(--soft-recessed-edge); background: var(--soft-recessed-bg); box-shadow: var(--soft-well-shadow); }
+.soft-primary { border: 1px solid; border-color: var(--soft-primary-edge); color: #fffaf0; background: var(--soft-primary-bg); box-shadow: var(--soft-button-shadow); }
 
 .soft-press { transition: box-shadow 0.16s ease, scale 0.16s var(--soft-ease), color 0.16s; }
 .soft-press:hover { box-shadow: var(--soft-button-hover); }
@@ -62,7 +61,7 @@
   [data-slot="card"]:is(.bg-card, .bg-white),
   :is(div, section, article, form, aside, a).border.bg-white[class*="rounded"]:is(.border-slate-200, .border-gray-200, .border-slate-100, .border-gray-100)
 ):not(.rounded-full, .classic-theme *) {
-  border-color: transparent;
+  border-color: var(--soft-raised-edge);
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-card-shadow);
 }
@@ -71,7 +70,7 @@
 [data-slot="button"]:not(.rounded-full, .classic-theme *) { border-radius: 12px; }
 
 :is(button, a, [data-slot="button"]):is(.bg-primary, .bg-blue-600, .bg-indigo-600, .bg-violet-600, .bg-slate-900):not(.classic-theme *) {
-  border: 1px solid transparent;
+  border: 1px solid; border-color: var(--soft-primary-edge);
   color: #fffaf0;
   background: var(--soft-primary-bg);
   box-shadow: var(--soft-button-shadow);
@@ -83,7 +82,7 @@
 }
 
 :is([data-slot="button"][data-variant="outline"].bg-background, button.border.bg-white):not(.classic-theme *) {
-  border-color: transparent;
+  border-color: var(--soft-raised-edge);
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-button-shadow);
   transition: box-shadow 0.16s ease, scale 0.16s var(--soft-ease), color 0.16s;
@@ -98,7 +97,7 @@
   [data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"],
   input.border, select.border, textarea.border
 ):not([type="checkbox"], [type="radio"], [type="file"], [type="color"], [type="range"], .border-0, .border-none, .classic-theme *) {
-  border-color: transparent;
+  border-color: var(--soft-recessed-edge);
   background: var(--soft-recessed-bg);
   box-shadow: var(--soft-inset-shadow);
 }
@@ -114,19 +113,19 @@
 :is(input[type="checkbox"], input[type="radio"]):not(.classic-theme *) { accent-color: var(--soft-accent); }
 
 /* ---------- Tab ---------- */
-[role="tablist"].bg-muted:not(.classic-theme *) { border: 1px solid transparent; background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
+[role="tablist"].bg-muted:not(.classic-theme *) { border: 1px solid; border-color: var(--soft-recessed-edge); background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
 [role="tablist"].bg-muted:not(.classic-theme *) > [role="tab"][data-state="active"] { color: var(--soft-accent); background: var(--soft-raised-bg); box-shadow: var(--soft-button-shadow); }
 
 /* ---------- Hộp thoại & menu nổi ---------- */
 [data-slot="dialog-overlay"]:not(.classic-theme *) { background: var(--soft-overlay-shade); backdrop-filter: blur(3px); }
 [data-slot="dialog-content"]:not(.classic-theme, .classic-theme *) {
-  border-color: transparent;
+  border-color: var(--soft-raised-edge);
   border-radius: 24px;
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-popover-shadow);
 }
 :is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"], [data-slot="popover-content"], [data-slot="select-content"]):not(.classic-theme, .classic-theme *) {
-  border-color: transparent;
+  border-color: var(--soft-raised-edge);
   border-radius: 16px;
   background: var(--soft-raised-bg);
   box-shadow: var(--soft-popover-shadow);
