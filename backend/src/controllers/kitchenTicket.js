@@ -1,4 +1,5 @@
 import { KitchenTicket } from "../models/kitchenTicket.js";
+import { SavedOrder } from "../models/savedOrder.js";
 
 const handleError = (res, error) => {
   console.error("Kitchen ticket error:", error);
@@ -27,6 +28,46 @@ export const createTicket = async (req, res) => {
       createdBy: { id: req.user._id, name: req.user.name },
     });
     res.status(201).json(ticket);
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
+export const getSavedOrders = async (req, res) => {
+  try {
+    res.json(await SavedOrder.find().sort({ updatedAt: -1 }).lean());
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
+export const saveOrder = async (req, res) => {
+  try {
+    const { tableName, lines } = req.body;
+    const existed = await SavedOrder.exists({ tableId: req.params.tableId });
+    const order = await SavedOrder.findOneAndUpdate(
+      { tableId: req.params.tableId },
+      { tableName, lines, savedBy: { id: req.user._id, name: req.user.name } },
+      { new: true, upsert: true, runValidators: true },
+    );
+    res.json(order);
+    // Báo cho những người khác đang online (người lưu không cần nhận)
+    req.app.get("io")?.except(`user:${req.user._id}`).emit("kitchen:saved", {
+      tableId: order.tableId,
+      tableName,
+      byName: req.user.name,
+      isUpdate: Boolean(existed),
+    });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
+export const deleteSavedOrder = async (req, res) => {
+  try {
+    const { deletedCount } = await SavedOrder.deleteOne({ tableId: req.params.tableId });
+    res.json({ ok: true });
+    if (deletedCount) req.app.get("io")?.except(`user:${req.user._id}`).emit("kitchen:cleared", { tableId: req.params.tableId });
   } catch (error) {
     handleError(res, error);
   }

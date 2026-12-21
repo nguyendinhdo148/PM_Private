@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchData } from "@/lib/fetch-util";
-import type { TicketItem } from "./print-ticket";
+import type { TicketItem, TicketLine } from "./print-ticket";
 
 export interface KitchenTicketRecord {
   _id: string;
@@ -26,4 +26,21 @@ export const useKitchenTickets = (date: string) =>
       to.setDate(to.getDate() + 1);
       return fetchData<KitchenTicketRecord[]>(`/kitchen-tickets?from=${from.toISOString()}&to=${to.toISOString()}`);
     },
+  });
+
+export interface SavedOrder {
+  tableId: string;
+  tableName: string;
+  lines: TicketLine[];
+  savedBy?: { name?: string };
+  updatedAt: string;
+}
+
+/** Phiếu đã lưu của các bàn; hỏi lại liên tục để máy khác thấy ngay bàn vừa lưu. */
+export const useSavedOrders = () =>
+  useQuery({
+    queryKey: ["saved-orders"],
+    queryFn: () => fetchData<SavedOrder[]>("/kitchen-tickets/saved"),
+    // Socket báo ngay khi có bàn được lưu / xuất; hỏi lại định kỳ phòng khi mất kết nối
+    refetchInterval: 15000,
   });

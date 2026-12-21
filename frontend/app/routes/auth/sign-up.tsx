@@ -45,10 +45,7 @@ const SignUp = () => {
   const handleOnSubmit = (values: SignUpFormData) => {
     mutate(values, {
       onSuccess: () => {
-        toast.success("Email verification required.", {
-          description:
-            "Please check your email to verify your account before signing in.",
-        });
+        toast.success("Đăng ký thành công.", { description: "Bạn có thể đăng nhập ngay." });
 
         form.reset();
         navigate("/sign-in");

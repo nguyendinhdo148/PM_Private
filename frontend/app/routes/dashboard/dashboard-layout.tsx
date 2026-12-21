@@ -3,6 +3,7 @@ import { MAIN_NAV } from "@/components/layout/nav-items";
 import { fetchData } from "@/lib/fetch-util";
 import { useAuth } from "@/provider/auth-context";
 import { PresenceProvider } from "@/provider/presence-context";
+import { KitchenSavedNotifier } from "./kitchen-ticket/KitchenSavedNotifier";
 import { Loader } from "lucide-react";
 import { Navigate, Outlet, useLocation } from "react-router";
 
@@ -30,6 +31,7 @@ const DashboardLayout = () => {
 
   return (
     <PresenceProvider>
+      <KitchenSavedNotifier />
       <AppShell groups={MAIN_NAV} classicContent={pathname.startsWith("/daily-report/")}>
         <Outlet />
       </AppShell>

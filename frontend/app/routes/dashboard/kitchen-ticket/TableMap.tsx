@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import type { SavedOrder } from "./use-kitchen-tickets";
 
 export interface DiningTable {
   id: string;
@@ -30,12 +31,14 @@ export const TABLES: DiningTable[] = [
 interface Props {
   /** Số phiếu đang chọn dở (chưa gửi) của từng bàn */
   pendingByTable: Map<string, number>;
+  /** Bàn đã lưu phiếu (đã đặt), chờ xuất */
+  savedByTable: Map<string, SavedOrder>;
   onSelect: (table: DiningTable) => void;
 }
 
 const LABEL = "absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-center text-[10px] font-medium text-slate-500 sm:text-xs";
 
-export const TableMap = ({ pendingByTable, onSelect }: Props) => (
+export const TableMap = ({ pendingByTable, savedByTable, onSelect }: Props) => (
   <section aria-label="Sơ đồ bàn" className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:p-5">
     <div className="relative mx-auto aspect-[3/4] w-full max-w-5xl sm:aspect-[16/9]">
       {/* Nền: WC, quầy line decor, DJ, sân khấu */}
@@ -54,19 +57,22 @@ export const TableMap = ({ pendingByTable, onSelect }: Props) => (
 
       {TABLES.map((t) => {
         const pending = pendingByTable.get(t.id) ?? 0;
+        const saved = savedByTable.has(t.id);
         return (
           <button
             key={t.id}
             type="button"
             onClick={() => onSelect(t)}
-            aria-label={`Bàn ${t.name}${pending ? `, ${pending} phiếu chưa gửi` : ""}`}
+            aria-label={`Bàn ${t.name}${saved ? ", đã đặt" : ""}${pending ? `, ${pending} phiếu chưa lưu` : ""}`}
             style={{ left: `${t.x}%`, top: `${t.y}%` }}
             className={cn(
               "absolute flex h-8 min-w-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 px-1 text-[11px] font-bold shadow-sm transition",
               "outline-none hover:z-10 hover:scale-110 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:h-12 sm:min-w-12 sm:px-2.5 sm:text-sm",
               pending
                 ? "border-amber-500 bg-amber-100 text-amber-900"
-                : "border-blue-500 bg-white text-blue-700 hover:bg-blue-600 hover:text-white",
+                : saved
+                  ? "border-[#6f5222] bg-[#84622a] text-white hover:bg-[#6f5222]"
+                  : "border-blue-500 bg-white text-blue-700 hover:bg-blue-600 hover:text-white",
             )}
           >
             {t.name}
@@ -79,10 +85,20 @@ export const TableMap = ({ pendingByTable, onSelect }: Props) => (
         );
       })}
     </div>
-    {pendingByTable.size > 0 && (
-      <p className="mt-3 text-center text-xs text-slate-600">
-        <span className="mr-1.5 inline-block size-2.5 rounded-full bg-amber-500" />
-        Bàn đang chọn món, chưa gửi phiếu
+    {(pendingByTable.size > 0 || savedByTable.size > 0) && (
+      <p className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-center text-xs text-slate-600">
+        {savedByTable.size > 0 && (
+          <span>
+            <span className="mr-1.5 inline-block size-2.5 rounded-full bg-[#84622a]" />
+            Đã đặt: đã lưu phiếu, chờ xuất
+          </span>
+        )}
+        {pendingByTable.size > 0 && (
+          <span>
+            <span className="mr-1.5 inline-block size-2.5 rounded-full bg-amber-500" />
+            Đang chọn món, chưa lưu / chưa gửi
+          </span>
+        )}
       </p>
     )}
   </section>

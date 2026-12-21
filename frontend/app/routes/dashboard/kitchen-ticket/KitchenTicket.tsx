@@ -1,17 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChefHat, FileDown, History, Layers, ListPlus, Loader2, Minus, Plus, Printer, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ChefHat, FileDown, History, Layers, ListPlus, Loader2, Minus, Plus, Printer, Save, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetchData, postData } from "@/lib/fetch-util";
+import { deleteData, fetchData, postData, updateData } from "@/lib/fetch-util";
 import { DishManagerDialog, type Dish } from "./DishManagerDialog";
 import { downloadTicketPdf, groupLines, printTicket, setTitle, toTicketItems, type TicketBatch, type TicketLine } from "./print-ticket";
 import { filterByName } from "./search";
 import { formatPrice, SetManagerDialog, type SetMenu } from "./SetManagerDialog";
 import { SetTicketCard } from "./SetTicketCard";
-import { TableMap, type DiningTable } from "./TableMap";
+import { TABLES, TableMap, type DiningTable } from "./TableMap";
 import { TicketHistoryDialog } from "./TicketHistoryDialog";
+import { useSavedOrders, type SavedOrder } from "./use-kitchen-tickets";
 
 const newLineId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -19,6 +21,8 @@ type PrintMode = "pdf" | "direct";
 const PRINT_MODE_KEY = "kitchen-print-mode";
 
 const NO_LINES: TicketLine[] = [];
+const sameLines = (a: TicketLine[], b: TicketLine[]) => JSON.stringify(a) === JSON.stringify(b);
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
 export default function KitchenTicket() {
   const [search, setSearch] = useState("");
@@ -28,6 +32,9 @@ export default function KitchenTicket() {
   // Phiếu set đang mở để xem / đổi món; các phiếu khác thu gọn
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  // Bản phiếu đã lưu mà máy này đang sửa tiếp, để biết món nào chưa lưu và phiếu trên máy chủ có mới hơn không
+  const [bases, setBases] = useState<Record<string, { updatedAt: string; lines: TicketLine[] }>>({});
   // Nhớ theo từng máy: máy POS này xuất PDF, máy khác có thể in trực tiếp
   const [printMode, setPrintMode] = useState<PrintMode>(() =>
     typeof window !== "undefined" && localStorage.getItem(PRINT_MODE_KEY) === "direct" ? "direct" : "pdf",
@@ -47,14 +54,28 @@ export default function KitchenTicket() {
   const setLines = (update: (lines: TicketLine[]) => TicketLine[]) =>
     setDrafts((prev) => ({ ...prev, [tableId]: update(prev[tableId] ?? NO_LINES) }));
 
+  const { data: savedOrders = [], isSuccess: isSavedLoaded } = useSavedOrders();
+  const savedByTable = useMemo(() => new Map(savedOrders.map((o) => [o.tableId, o])), [savedOrders]);
+  const savedOrder = savedByTable.get(tableId);
+  const refreshSaved = () => queryClient.invalidateQueries({ queryKey: ["saved-orders"] });
+  const setBase = (id: string, order: SavedOrder | null) =>
+    setBases((prev) => {
+      const next = { ...prev };
+      if (order) next[id] = { updatedAt: order.updatedAt, lines: order.lines };
+      else delete next[id];
+      return next;
+    });
+
+  // Bàn có món chưa lưu / chưa gửi (khác với phiếu đã lưu)
   const pendingByTable = useMemo(
     () =>
       new Map(
         Object.entries(drafts)
+          .filter(([id, draft]) => !sameLines(draft, bases[id]?.lines ?? NO_LINES))
           .map(([id, draft]) => [id, groupLines(draft).length] as const)
           .filter(([, count]) => count > 0),
       ),
-    [drafts],
+    [drafts, bases],
   );
 
   const { data: dishes = [], isLoading, isError, refetch } = useQuery({
@@ -82,6 +103,19 @@ export default function KitchenTicket() {
   const setCountById = new Map(groups.map((g) => [g.setId, g.setQuantity]));
 
   const openTable = (table: DiningTable) => {
+    const saved = savedByTable.get(table.id);
+    const draft = drafts[table.id] ?? NO_LINES;
+    const base = bases[table.id];
+    if (saved && base?.updatedAt !== saved.updatedAt) {
+      // Phiếu đã lưu (hoặc vừa được máy khác sửa): mở ra đúng bản mới nhất
+      if (draft.length && !sameLines(draft, base?.lines ?? NO_LINES)) toast.info(`Bàn ${table.name} vừa được cập nhật, đã tải phiếu mới nhất.`);
+      setDrafts((prev) => ({ ...prev, [table.id]: saved.lines }));
+      setBase(table.id, saved);
+    } else if (!saved && base) {
+      // Máy khác đã xuất / huỷ phiếu này: bỏ bản cũ, giữ món mới thêm chưa lưu (nếu có)
+      if (sameLines(draft, base.lines)) setDrafts((prev) => ({ ...prev, [table.id]: NO_LINES }));
+      setBase(table.id, null);
+    }
     setTab("set");
     setSearch("");
     setActiveTable(table);
@@ -158,6 +192,50 @@ export default function KitchenTicket() {
     }
   };
 
+  // Mở thẳng bàn từ thông báo (?table=B5), đợi tải xong phiếu đã lưu để mở đúng bản mới nhất
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tableParam = searchParams.get("table");
+  useEffect(() => {
+    if (!tableParam || !isSavedLoaded) return;
+    const table = TABLES.find((t) => t.id === tableParam);
+    if (table) openTable(table);
+    setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tableParam, isSavedLoaded]);
+
+  const handleSave = async () => {
+    if (!activeTable || isSaving) return;
+    const { id, name } = activeTable;
+    setIsSaving(true);
+    try {
+      if (lines.length) {
+        const order = await updateData<SavedOrder>(`/kitchen-tickets/saved/${encodeURIComponent(id)}`, { tableName: name, lines });
+        setBase(id, order);
+        toast.success(`Đã lưu phiếu bàn ${name}.`);
+      } else {
+        await deleteData(`/kitchen-tickets/saved/${encodeURIComponent(id)}`);
+        setBase(id, null);
+        toast.success(`Đã huỷ đặt bàn ${name}.`);
+      }
+      refreshSaved();
+      setActiveTable((current) => (current?.id === id ? null : current));
+    } catch {
+      toast.error(`Không lưu được phiếu bàn ${name}, vui lòng thử lại.`);
+    }
+    setIsSaving(false);
+  };
+
+  // Đã xuất xong thì bàn hết "đã đặt"
+  const clearSaved = async (id: string) => {
+    setBase(id, null);
+    try {
+      await deleteData(`/kitchen-tickets/saved/${encodeURIComponent(id)}`);
+    } catch {
+      toast.error("Không bỏ được trạng thái đã đặt của bàn, vui lòng bấm Lưu phiếu rồi thử lại.");
+    }
+    refreshSaved();
+  };
+
   const handleSend = async () => {
     if (!activeTable || !lines.length || isSending) return;
     const sentTableId = activeTable.id;
@@ -166,6 +244,7 @@ export default function KitchenTicket() {
     // In trước, in được mới lưu: lỗi thì món vẫn còn ở bàn để bấm lại, không lưu trùng
     if (await print(batch)) {
       saveHistory(batch);
+      if (savedByTable.has(sentTableId) || bases[sentTableId]) clearSaved(sentTableId);
       setDrafts((prev) => ({ ...prev, [sentTableId]: NO_LINES }));
       setActiveTable((current) => (current?.id === sentTableId ? null : current));
     }
@@ -186,7 +265,11 @@ export default function KitchenTicket() {
               {activeTable ? `Bàn ${activeTable.name}` : "Phiếu Bếp"}
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              {activeTable ? "Bấm vào set hoặc món lẻ rồi gửi phiếu in xuống bếp." : "Chọn bàn để gọi món."}
+              {!activeTable
+                ? "Chọn bàn để gọi món."
+                : savedOrder
+                  ? `Đã đặt · ${savedOrder.savedBy?.name ? `${savedOrder.savedBy.name} lưu` : "Đã lưu"} lúc ${timeOf(savedOrder.updatedAt)}. Thêm món rồi lưu lại, hoặc xuất phiếu.`
+                  : "Bấm vào set hoặc món lẻ rồi lưu phiếu, hoặc gửi phiếu in xuống bếp."}
             </p>
           </div>
         </div>
@@ -421,6 +504,15 @@ export default function KitchenTicket() {
             )}
 
             <div className="space-y-2 border-t border-slate-100 p-4">
+              <Button
+                variant="outline"
+                onClick={handleSave}
+                disabled={isSaving || (!lines.length && !savedOrder) || (savedOrder !== undefined && sameLines(lines, savedOrder.lines))}
+                className="h-10 w-full border-[#84622a] text-[#6f5222] hover:bg-[#84622a]/10"
+              >
+                {isSaving ? <Loader2 className="size-4 animate-spin" /> : lines.length ? <Save className="size-4" /> : <Trash2 className="size-4" />}
+                {lines.length ? (savedOrder ? "Lưu thay đổi" : "Lưu phiếu") : "Huỷ đặt bàn"}
+              </Button>
               <Button onClick={handleSend} disabled={!lines.length || isSending} className="h-11 w-full bg-blue-600 text-base hover:bg-blue-700">
                 {isSending ? (
                   <Loader2 className="size-5 animate-spin" />
@@ -454,7 +546,7 @@ export default function KitchenTicket() {
           </section>
         </div>
       ) : (
-        <TableMap pendingByTable={pendingByTable} onSelect={openTable} />
+        <TableMap pendingByTable={pendingByTable} savedByTable={savedByTable} onSelect={openTable} />
       )}
 
       {isHistoryOpen && (
