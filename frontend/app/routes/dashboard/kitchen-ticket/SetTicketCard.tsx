@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown, NotebookPen, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +10,8 @@ import { SwapDishPopover } from "./SwapDishPopover";
 
 interface Props {
   title: string;
+  /** Đã xuất / chưa xuất */
+  status?: ReactNode;
   lines: TicketLine[];
   isOpen: boolean;
   onToggle: () => void;
@@ -22,7 +24,7 @@ interface Props {
 }
 
 /** Một set khách gọi = một phiếu in riêng. */
-export const SetTicketCard = ({ title, lines, isOpen, onToggle, sets, dishById, onSwap, onNote, onRemoveLine, onRemove }: Props) => {
+export const SetTicketCard = ({ title, status, lines, isOpen, onToggle, sets, dishById, onSwap, onNote, onRemoveLine, onRemove }: Props) => {
   const [noteLineId, setNoteLineId] = useState<string | null>(null);
   const swappedCount = lines.filter((l) => l.swappedFrom).length;
 
@@ -37,6 +39,7 @@ export const SetTicketCard = ({ title, lines, isOpen, onToggle, sets, dishById, 
         >
           <ChevronDown className={cn("size-4 shrink-0 text-slate-400 transition-transform", !isOpen && "-rotate-90")} />
           <span className="min-w-0 flex-1 break-words text-sm font-bold text-slate-900">{title}</span>
+          {status}
           <span className="shrink-0 text-xs text-slate-500">
             {lines.length} món
             {swappedCount > 0 && <span className="font-semibold text-blue-700"> · đổi {swappedCount}</span>}
@@ -55,6 +58,7 @@ export const SetTicketCard = ({ title, lines, isOpen, onToggle, sets, dishById, 
                 <span className="w-5 shrink-0 text-xs tabular-nums text-slate-500">{index + 1}.</span>
                 <span className={cn("min-w-0 flex-1 break-words text-sm font-medium", line.swappedFrom ? "text-blue-700" : "text-slate-900")}>
                   {line.name}
+                  {!line.printedAt && lines.some((l) => l.printedAt) && <span className="ml-1.5 text-xs font-normal text-red-600">· mới</span>}
                 </span>
                 <SwapDishPopover line={line} sets={sets} dishById={dishById} onSwap={(dish) => onSwap(line, dish)} />
                 <Button

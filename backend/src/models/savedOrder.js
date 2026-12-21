@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Phiếu đã lưu nhưng chưa xuất: mỗi bàn một phiếu, máy khác mở bàn ra để xuất PDF
+// Phiếu đang mở của từng bàn: giữ đến khi đóng bàn, xuất rồi vẫn giữ (ghi nhận món nào đã xuất)
 const savedOrderSchema = new mongoose.Schema(
   {
     tableId: { type: String, required: true, unique: true },
@@ -18,6 +18,8 @@ const savedOrderSchema = new mongoose.Schema(
         name: { type: String, required: true },
         quantity: { type: Number, required: true, min: 1 },
         note: { type: String, default: "" },
+        // Lúc món này được xuất / in xuống bếp; null = chưa xuất
+        printedAt: { type: Date, default: null },
       },
     ],
     savedBy: {

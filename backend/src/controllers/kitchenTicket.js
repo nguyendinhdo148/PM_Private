@@ -43,7 +43,7 @@ export const getSavedOrders = async (req, res) => {
 
 export const saveOrder = async (req, res) => {
   try {
-    const { tableName, lines } = req.body;
+    const { tableName, lines, action = "save", printedCount = 0, socketId } = req.body;
     const existed = await SavedOrder.exists({ tableId: req.params.tableId });
     const order = await SavedOrder.findOneAndUpdate(
       { tableId: req.params.tableId },
@@ -51,23 +51,33 @@ export const saveOrder = async (req, res) => {
       { new: true, upsert: true, runValidators: true },
     );
     res.json(order);
-    // Báo cho những người khác đang online (người lưu không cần nhận)
-    req.app.get("io")?.except(`user:${req.user._id}`).emit("kitchen:saved", {
+    // Báo cho mọi máy đang online (kể cả máy khác dùng chung tài khoản); tab vừa lưu tự bỏ qua theo socketId
+    req.app.get("io")?.emit("kitchen:saved", {
       tableId: order.tableId,
       tableName,
       byName: req.user.name,
       isUpdate: Boolean(existed),
+      action,
+      printedCount,
+      socketId,
     });
   } catch (error) {
     handleError(res, error);
   }
 };
 
+// Đóng bàn: khách về, bỏ phiếu đang mở của bàn
 export const deleteSavedOrder = async (req, res) => {
   try {
     const { deletedCount } = await SavedOrder.deleteOne({ tableId: req.params.tableId });
     res.json({ ok: true });
-    if (deletedCount) req.app.get("io")?.except(`user:${req.user._id}`).emit("kitchen:cleared", { tableId: req.params.tableId });
+    if (deletedCount) {
+      req.app.get("io")?.emit("kitchen:cleared", {
+        tableId: req.params.tableId,
+        byName: req.user.name,
+        socketId: req.query.socketId,
+      });
+    }
   } catch (error) {
     handleError(res, error);
   }

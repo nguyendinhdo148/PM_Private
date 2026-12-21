@@ -10,6 +10,8 @@ export interface TicketLine {
   name: string;
   quantity: number;
   note: string;
+  /** Lúc món này được xuất xuống bếp (ISO); null / không có = chưa xuất */
+  printedAt?: string | null;
 }
 
 /** Một dòng trên phiếu in và trong lịch sử. */
@@ -41,11 +43,16 @@ export const groupLines = (lines: TicketLine[]) => {
     .sort((a, b) => Number(a.groupId === null) - Number(b.groupId === null));
 };
 
-/** Trong cùng một phiếu, món trùng và cùng ghi chú thì cộng dồn. */
-export const toTicketItems = (lines: TicketLine[]): TicketItem[] =>
+export const isPrinted = (line: TicketLine) => Boolean(line.printedAt);
+
+/**
+ * Trong cùng một phiếu, món trùng và cùng ghi chú thì cộng dồn.
+ * `only` chọn ra một phần món (vd. món chưa xuất) nhưng vẫn giữ số thứ tự set như cả bàn (Set A 3/3).
+ */
+export const toTicketItems = (lines: TicketLine[], only: (line: TicketLine) => boolean = () => true): TicketItem[] =>
   groupLines(lines).flatMap(({ lines: groupedLines, setName, setNo, setQuantity }) => {
     const merged = new Map<string, TicketItem>();
-    for (const { dishId, name, quantity, note: rawNote } of groupedLines) {
+    for (const { dishId, name, quantity, note: rawNote } of groupedLines.filter(only)) {
       const note = rawNote.trim();
       const key = `${dishId}|${note}`;
       const same = merged.get(key);
@@ -84,7 +91,9 @@ const TICKET_CSS = `
   html, body { width: ${PAPER_WIDTH_MM}mm; background: #fff; color: #000; }
   body { font-family: Arial, Helvetica, sans-serif; }
   .ticket { padding: 1mm 4mm; }
-  .ticket + .ticket { break-before: page; }
+  /* Máy in không tự cắt: in liền một tờ, cuối mỗi phiếu có vết cắt để cắt tay */
+  .cut { display: flex; align-items: center; gap: 1.5mm; margin: 2.5mm -2mm 1.5mm; font-size: 13px; line-height: 1; }
+  .cut::before, .cut::after { content: ""; flex: 1; border-top: 1.5px dashed #000; }
   .row { display: flex; gap: 1.5mm; padding: 0.7mm 0; border-bottom: 1px dashed #000; break-inside: avoid; }
   .row:last-child { border-bottom: 0; }
   .head { padding: 0; border-bottom: 1.5px solid #000; font-size: 10px; line-height: 1.2; font-weight: 700; }
@@ -111,13 +120,15 @@ const formatSentAt = (date: Date) => {
   return `${time} ${date.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
 };
 
-/** Chiều dài giấy cho một phiếu (+0,5mm để không tràn sang trang trắng). */
-const ticketHeightMm = (ticket: HTMLElement) => {
-  const contentMm = Math.ceil((ticket.getBoundingClientRect().height * MM_PER_PX + 0.5) * 10) / 10;
+const heightMm = (el: HTMLElement) => el.getBoundingClientRect().height * MM_PER_PX;
+
+/** Chiều dài cả tờ giấy cho tất cả phiếu (+0,5mm để không tràn sang trang trắng). */
+const sheetHeightMm = (tickets: HTMLElement[]) => {
+  const contentMm = Math.ceil((tickets.reduce((sum, t) => sum + heightMm(t), 0) + 0.5) * 10) / 10;
   return Math.max(contentMm, MIN_HEIGHT_MM);
 };
 
-/** Vẽ các phiếu vào `doc`, mỗi phiếu một trang: ngang 80mm, dọc dài theo nội dung. */
+/** Vẽ các phiếu vào `doc`, nối liền trên một tờ 80mm, cuối mỗi phiếu có vết cắt. */
 export const renderTicket = (doc: Document, { tableName, items, sentAt }: TicketBatch) => {
   const el = (className: string, text = "") => {
     const node = doc.createElement("div");
@@ -150,14 +161,14 @@ export const renderTicket = (doc: Document, { tableName, items, sentAt }: Ticket
       el("time", formatSentAt(sentAt)),
       head,
       ...ticket.items.map(toRow),
+      el("cut", "✂"),
     );
     return page;
   });
   doc.body.replaceChildren(...tickets);
 
-  // CSS không hỗ trợ "80mm auto" nên phải đo chiều cao thật.
-  // Máy in chỉ nhận một khổ giấy cho cả lượt in → các phiếu cùng lượt dùng chiều dài của phiếu dài nhất.
-  addStyle(`@page { size: ${PAPER_WIDTH_MM}mm ${Math.max(...tickets.map(ticketHeightMm))}mm; margin: 0; }`);
+  // CSS không hỗ trợ "80mm auto" nên phải đo chiều cao thật: cả lượt là một trang dài bằng tổng các phiếu
+  addStyle(`@page { size: ${PAPER_WIDTH_MM}mm ${sheetHeightMm(tickets)}mm; margin: 0; }`);
   return tickets;
 };
 
@@ -194,7 +205,7 @@ export const printTicket = (batch: TicketBatch) => {
   win.print();
 };
 
-/** Một file PDF cho cả lượt, mỗi phiếu một trang 80mm dài đúng theo phiếu đó. */
+/** Một file PDF cho cả lượt: một trang 80mm, các phiếu nối liền nhau, có vết cắt giữa các phiếu. */
 export const createTicketPdf = async (batch: TicketBatch) => {
   const [{ default: html2canvas }, { PDFDocument }] = await Promise.all([import("html2canvas-pro"), import("pdf-lib")]);
   const { win, tickets } = renderInFrame(batch);
@@ -203,14 +214,17 @@ export const createTicketPdf = async (batch: TicketBatch) => {
   const PT_PER_MM = 72 / 25.4;
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Phiếu bếp - Bàn ${batch.tableName}`);
+  const width = PAPER_WIDTH_MM * PT_PER_MM;
+  const page = pdf.addPage([width, sheetHeightMm(tickets) * PT_PER_MM]);
+  // Chụp từng phiếu riêng (ảnh quá dài sẽ vượt giới hạn canvas) rồi xếp nối nhau từ trên xuống
+  let top = page.getHeight();
   for (const ticket of tickets) {
     // Gấp 4 lần 96dpi, dư nét cho máy in nhiệt 203dpi
     const canvas = await html2canvas(ticket, { scale: 4, backgroundColor: "#ffffff", logging: false });
     const image = await pdf.embedPng(canvas.toDataURL("image/png"));
-    const width = PAPER_WIDTH_MM * PT_PER_MM;
-    const height = ticketHeightMm(ticket) * PT_PER_MM;
     const imageHeight = (image.height / image.width) * width;
-    pdf.addPage([width, height]).drawImage(image, { x: 0, y: height - imageHeight, width, height: imageHeight });
+    page.drawImage(image, { x: 0, y: top - imageHeight, width, height: imageHeight });
+    top -= imageHeight;
   }
   return pdf.save();
 };

@@ -24,6 +24,7 @@ const line = z.object({
   name: z.string().min(1).max(150),
   quantity: z.number().int().positive(),
   note: z.string().max(200),
+  printedAt: z.string().datetime().nullable().optional(),
 });
 const tableParam = z.object({ tableId: z.string().min(1).max(50) });
 
@@ -31,10 +32,22 @@ router.use(authMiddleware);
 router.get("/saved", getSavedOrders);
 router.put(
   "/saved/:tableId",
-  validateRequest({ params: tableParam, body: z.object({ tableName: z.string().min(1).max(50), lines: z.array(line).min(1).max(300) }) }),
+  validateRequest({ params: tableParam, body: z.object({
+      tableName: z.string().min(1).max(50),
+      lines: z.array(line).min(1).max(300),
+      // "print" = vừa xuất phiếu (lưu kèm dấu đã xuất)
+      action: z.enum(["save", "print"]).default("save"),
+      printedCount: z.number().int().min(0).max(300).default(0),
+      socketId: z.string().max(100).optional(),
+    }),
+  }),
   saveOrder,
 );
-router.delete("/saved/:tableId", validateRequest({ params: tableParam }), deleteSavedOrder);
+router.delete(
+  "/saved/:tableId",
+  validateRequest({ params: tableParam, query: z.object({ socketId: z.string().max(100).optional() }) }),
+  deleteSavedOrder,
+);
 router.get(
   "/",
   validateRequest({ query: z.object({ from: z.string().datetime(), to: z.string().datetime() }) }),

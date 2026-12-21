@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { isPrinted, splitTickets, toTicketItems } from "./print-ticket";
 import type { SavedOrder } from "./use-kitchen-tickets";
 
 export interface DiningTable {
@@ -31,7 +32,7 @@ export const TABLES: DiningTable[] = [
 interface Props {
   /** Số phiếu đang chọn dở (chưa gửi) của từng bàn */
   pendingByTable: Map<string, number>;
-  /** Bàn đã lưu phiếu (đã đặt), chờ xuất */
+  /** Bàn đang có phiếu (đã lưu), đến khi đóng bàn */
   savedByTable: Map<string, SavedOrder>;
   onSelect: (table: DiningTable) => void;
 }
@@ -57,13 +58,16 @@ export const TableMap = ({ pendingByTable, savedByTable, onSelect }: Props) => (
 
       {TABLES.map((t) => {
         const pending = pendingByTable.get(t.id) ?? 0;
-        const saved = savedByTable.has(t.id);
+        const order = savedByTable.get(t.id);
+        const saved = Boolean(order);
+        // Số phiếu còn món chưa xuất xuống bếp
+        const unprinted = order ? splitTickets(toTicketItems(order.lines, (l) => !isPrinted(l))).length : 0;
         return (
           <button
             key={t.id}
             type="button"
             onClick={() => onSelect(t)}
-            aria-label={`Bàn ${t.name}${saved ? ", đã đặt" : ""}${pending ? `, ${pending} phiếu chưa lưu` : ""}`}
+            aria-label={`Bàn ${t.name}${saved ? ", đang có khách" : ""}${unprinted ? `, ${unprinted} phiếu chưa xuất` : ""}${pending ? `, ${pending} phiếu chưa lưu` : ""}`}
             style={{ left: `${t.x}%`, top: `${t.y}%` }}
             className={cn(
               "absolute flex h-8 min-w-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-2 px-1 text-[11px] font-bold shadow-sm transition",
@@ -76,10 +80,16 @@ export const TableMap = ({ pendingByTable, savedByTable, onSelect }: Props) => (
             )}
           >
             {t.name}
-            {pending > 0 && (
+            {pending > 0 ? (
               <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-amber-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
                 {pending}
               </span>
+            ) : (
+              unprinted > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white ring-2 ring-white">
+                  {unprinted}
+                </span>
+              )
             )}
           </button>
         );
@@ -90,7 +100,13 @@ export const TableMap = ({ pendingByTable, savedByTable, onSelect }: Props) => (
         {savedByTable.size > 0 && (
           <span>
             <span className="mr-1.5 inline-block size-2.5 rounded-full bg-[#84622a]" />
-            Đã đặt: đã lưu phiếu, chờ xuất
+            Đang có khách (đã lưu phiếu)
+          </span>
+        )}
+        {[...savedByTable.values()].some((o) => o.lines.some((l) => !isPrinted(l))) && (
+          <span>
+            <span className="mr-1.5 inline-block size-2.5 rounded-full bg-red-600" />
+            Số đỏ: phiếu chưa xuất
           </span>
         )}
         {pendingByTable.size > 0 && (
