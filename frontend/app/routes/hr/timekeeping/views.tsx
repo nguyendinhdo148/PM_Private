@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -25,7 +25,7 @@ import { DeptPicker } from "./dept-picker";
 const TH = "whitespace-nowrap px-3 py-2 text-left text-xs font-semibold text-slate-700";
 const TD = "whitespace-nowrap px-3 py-1.5 text-[13px] text-slate-800";
 /** Chiều cao vùng bảng: chừa chỗ cho tiêu đề, tab, thẻ số liệu, thanh lọc */
-const SCROLL = "max-h-[calc(100vh-215px)] min-h-[320px] overflow-auto";
+const SCROLL = "max-h-[70dvh] min-h-[320px] overflow-auto overscroll-contain lg:max-h-[calc(100dvh-180px)]";
 const MONO = "font-mono tabular-nums";
 
 const COLORS = ["bg-blue-600", "bg-teal-600", "bg-violet-600", "bg-pink-600", "bg-orange-600", "bg-green-600", "bg-cyan-600", "bg-purple-600", "bg-yellow-600", "bg-red-600"];
@@ -133,6 +133,16 @@ export function MonthView({
   ledger: OtLedger | null;
 }) {
   const [picker, setPicker] = useState<{ ma: number; date: string; rect: DOMRect } | null>(null);
+  // Cột tổng (Ca, Giờ, OT, Tồn…) mặc định ẩn để bảng rộng chỗ; nhớ lựa chọn
+  const [showSums, setShowSums] = useState(false);
+  useEffect(() => {
+    setShowSums(localStorage.getItem("tk-month-sums") === "true");
+  }, []);
+  const toggleSums = () =>
+    setShowSums((v) => {
+      localStorage.setItem("tk-month-sums", String(!v));
+      return !v;
+    });
   const groups = useMemo(() => {
     const by = new Map<string, EmployeeSummary[]>();
     for (const e of emp) by.set(deptOfMa(e.ma), [...(by.get(deptOfMa(e.ma)) ?? []), e]);
@@ -141,6 +151,7 @@ export function MonthView({
   const days: string[] = [];
   for (let d = from; from && to && d <= to && days.length < 62; d = addDays(d, 1)) days.push(d);
   const today = todayKey();
+  const nCols = days.length + (showSums ? 10 : 1);
   const SUMS: [string, string][] = [
     ["Ca", "Số ca đủ vào/ra"],
     ["Giờ", "Tổng giờ làm"],
@@ -158,25 +169,44 @@ export function MonthView({
   return (
     <>
       <div className={SCROLL}>
-        <table className="w-full min-w-[1484px] table-fixed border-separate border-spacing-0">
+        <table className={cn("w-full table-fixed border-separate border-spacing-0", showSums ? "min-w-[1484px]" : "min-w-[1010px]")}>
           <colgroup>
-            <col className="w-[200px]" />
+            <col className="w-[132px] sm:w-[200px]" />
             {days.map((d) => (
               <col key={d} />
             ))}
-            <col className="w-[34px]" />
-            <col className="w-[58px]" />
-            <col className="w-[42px]" />
-            <col className="w-[54px]" />
-            <col className="w-[54px]" />
-            <col className="w-[58px]" />
-            <col className="w-[54px]" />
-            <col className="w-[58px]" />
-            <col className="w-[62px]" />
+            {showSums && (
+              <>
+                <col className="w-[34px]" />
+                <col className="w-[58px]" />
+                <col className="w-[42px]" />
+                <col className="w-[54px]" />
+                <col className="w-[54px]" />
+                <col className="w-[58px]" />
+                <col className="w-[54px]" />
+                <col className="w-[58px]" />
+                <col className="w-[62px]" />
+              </>
+            )}
           </colgroup>
           <thead>
             <tr>
-              <th className={cn(line, "sticky left-0 top-0 z-30 bg-slate-100 px-2 text-left text-xs font-semibold text-slate-700")}>Nhân viên</th>
+              <th className={cn(line, "sticky left-0 top-0 z-30 bg-slate-100 px-2 text-left text-xs font-semibold text-slate-700")}>
+                <span className="flex items-center justify-between gap-1">
+                  Nhân viên
+                  <button
+                    type="button"
+                    onClick={toggleSums}
+                    title={showSums ? "Ẩn cột tổng" : "Hiện cột tổng (Ca, Giờ, OT, Clear, Tồn…)"}
+                    className={cn(
+                      "inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
+                      showSums ? "bg-blue-600 text-white" : "bg-white text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50",
+                    )}
+                  >
+                    Σ Tổng
+                  </button>
+                </span>
+              </th>
               {days.map((d) => (
                 <th
                   key={d}
@@ -191,7 +221,7 @@ export function MonthView({
                   <span className="text-[10px] font-medium">{holidays.has(d) ? `Lễ×${holidays.get(d)!.multiplier}` : dow(d)}</span>
                 </th>
               ))}
-              {SUMS.map(([h, title], i) => (
+              {showSums && SUMS.map(([h, title], i) => (
                 <th
                   key={h}
                   title={title}
@@ -203,11 +233,11 @@ export function MonthView({
             </tr>
           </thead>
           <tbody>
-            {emp.length === 0 && <Empty colSpan={days.length + 10} />}
+            {emp.length === 0 && <Empty colSpan={nCols} />}
             {groups.map(({ dept, list }) => (
               <Fragment key={dept}>
                 <tr>
-                  <td colSpan={days.length + 10} className={cn("sticky left-0 border-y px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
+                  <td colSpan={nCols} className={cn("sticky left-0 border-y px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
                     <span className={cn("mr-1.5 inline-block size-2 rounded-full", DEPT_STYLE[dept]?.dot)} />
                     {dept} · {list.length} người
                   </td>
@@ -297,6 +327,8 @@ export function MonthView({
                       })}
                     </td>
                   ))}
+                  {showSums && (
+                  <>
                   <td className={cn(SUM, zebra, "border-l-2 border-l-slate-300 text-slate-900")}>{e.ca}</td>
                   <td className={cn(SUM, zebra, "text-slate-900")}>{fmtMin(e.mins)}</td>
                   <td className={cn(SUM, zebra, e.miss ? "text-amber-600" : "text-slate-300")} title={`Thiếu giờ vào ${e.missIn} · thiếu giờ ra ${e.missOut}`}>
@@ -329,6 +361,8 @@ export function MonthView({
                       </>
                     );
                   })()}
+                  </>
+                  )}
                 </tr>
               );
             })}

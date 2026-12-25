@@ -1,4 +1,5 @@
 import {
+  CalendarCheck,
   ChartNoAxesCombined,
   ChefHat,
   FileWarning,
@@ -11,6 +12,7 @@ import {
   MessageCircle,
   ReceiptText,
   Settings,
+  UserRound,
   Users,
   Wallet,
   type LucideIcon,
@@ -22,6 +24,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Đường dẫn khác cũng thuộc mục này */
   also?: string[];
+  /** Chỉ khớp đúng đường dẫn (không tính trang con), vd. /hr */
+  exact?: boolean;
 }
 
 /** Một nhóm = một icon trên dock. Dock có 4 chỗ cho nhóm và 1 chỗ cuối (profile). */
@@ -83,7 +87,30 @@ export const MAIN_NAV: NavGroup[] = [
   ACCOUNT_GROUP,
 ];
 
+// Hệ thống Nhân sự: cùng khung với Hệ thống quản lý
+export const HR_NAV: NavGroup[] = [
+  {
+    key: "hr-home",
+    label: "Tổng quan nhân sự",
+    icon: House,
+    items: [{ title: "Dashboard", href: "/hr", icon: LayoutDashboard, exact: true }],
+  },
+  {
+    key: "hr-people",
+    label: "Nhân sự",
+    icon: Users,
+    items: [{ title: "Hồ sơ Nhân sự", href: "/hr/employee", icon: UserRound }],
+  },
+  {
+    key: "hr-time",
+    label: "Chấm công",
+    icon: CalendarCheck,
+    items: [{ title: "Quản lý Chấm công", href: "/hr/attendance", icon: CalendarCheck }],
+  },
+  ACCOUNT_GROUP,
+];
+
 const within = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 export const isNavItemActive = (pathname: string, item: NavItem) =>
-  within(pathname, item.href) || !!item.also?.some((href) => within(pathname, href));
+  (item.exact ? pathname === item.href : within(pathname, item.href)) || !!item.also?.some((href) => within(pathname, href));

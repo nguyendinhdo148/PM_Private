@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, ChevronLeft, ChevronRight, Clock, CloudDownload, RefreshCw, Search, Settings2 } from "lucide-react";
+import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Clock, CloudDownload, RefreshCw, Search, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
@@ -46,9 +46,9 @@ const FIELD =
 
 function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
   return (
-    <div className="min-w-[110px] flex-1 px-4 py-2">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className={cn("text-lg font-bold leading-tight tabular-nums text-slate-900", tone)}>{value}</p>
+    <div className="min-w-0 border-b border-r border-slate-100 px-3 py-2 sm:px-4">
+      <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">{label}</p>
+      <p className={cn("truncate text-base font-bold leading-tight tabular-nums text-slate-900 sm:text-lg", tone)}>{value}</p>
     </div>
   );
 }
@@ -77,6 +77,16 @@ export default function TimekeepingPage() {
   /** Lọc phòng ban: "" = tất cả */
   const [dept, setDept] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Số liệu tổng mặc định hiện; bấm "Số liệu" để ẩn / hiện (nhớ lựa chọn)
+  const [showTop, setShowTop] = useState(true);
+  useEffect(() => {
+    setShowTop(localStorage.getItem("tk-show-top") !== "false");
+  }, []);
+  const toggleTop = () =>
+    setShowTop((v) => {
+      localStorage.setItem("tk-show-top", String(!v));
+      return !v;
+    });
   const [agentUrl, setAgentUrl] = useState(getAgentUrl);
   const [syncing, setSyncing] = useState(false);
   /** Ca đang sửa: nhớ theo nhân viên + ngày + lần chấm, để dữ liệu tải lại vẫn tìm lại được */
@@ -257,21 +267,94 @@ export default function TimekeepingPage() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
-            <CalendarCheck className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">Quản lý Chấm công</h1>
-            <p className="text-xs text-slate-500">
-              Dữ liệu máy chấm công MITACO
-              {last && ` · đồng bộ lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}`}
-            </p>
-          </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+        <div className="flex w-full overflow-x-auto rounded-lg bg-slate-100 p-1 [scrollbar-width:none] xl:w-auto">
+          {VIEWS.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] font-semibold transition sm:px-3 sm:text-sm",
+                view === v ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800",
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full items-center justify-between rounded-lg border border-blue-100 bg-blue-50 sm:w-auto sm:justify-start">
+          <button
+            type="button"
+            onClick={() => goMonth(shiftMonth(baseMonth, -1))}
+            aria-label="Kỳ trước"
+            className="grid size-9 place-items-center rounded-md text-blue-700 hover:bg-white"
+          >
+            <ChevronLeft className="size-5" />
+          </button>
+          <div className="px-1 text-center leading-tight">
+            <p className="text-sm font-bold text-blue-900">{periodName}</p>
+            <p className="text-[11px] font-medium text-blue-700/80">{from && `${fmtDate(from)} → ${fmtDate(to)}`}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => goMonth(shiftMonth(baseMonth, 1))}
+            aria-label="Kỳ sau"
+            className="grid size-9 place-items-center rounded-md text-blue-700 hover:bg-white"
+          >
+            <ChevronRight className="size-5" />
+          </button>
+        </div>
+
+        <form
+          className="relative min-w-[160px] flex-1 lg:max-w-xs"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setQ(qInput.trim());
+          }}
+        >
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Tìm mã / tên, Enter..." className={cn(FIELD, "h-9 pl-9")} />
+        </form>
+
+        {q && (
+          <button
+            type="button"
+            onClick={() => {
+              setQ("");
+              setQInput("");
+            }}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Xóa lọc
+          </button>
+        )}
+
+        {view === "day" && (
+          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 text-sm font-medium text-amber-800">
+            <input type="checkbox" checked={onlyWarn} onChange={(e) => setOnlyWarn(e.target.checked)} className="size-4 accent-amber-500" />
+            Chỉ ca thiếu vào / ra
+          </label>
+        )}
+
+        <span className="hidden items-center gap-1.5 px-1 text-[13px] font-medium text-slate-500 2xl:flex">
+          <Clock className="size-4" /> {info}
+        </span>
+        <button
+          type="button"
+          onClick={() => toggleTop()}
+          title={showTop ? "Ẩn số liệu tổng" : "Hiện số liệu tổng (giờ làm, OT, tồn…)"}
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium shadow-sm transition",
+            showTop ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+          )}
+        >
+          <BarChart3 className="h-4 w-4" />
+          <span className="hidden 2xl:inline">Số liệu</span>
+        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -279,31 +362,35 @@ export default function TimekeepingPage() {
               punchesQuery.refetch();
             }}
             disabled={punchesQuery.isFetching}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 shadow-sm 2xl:px-4 transition hover:bg-slate-50 disabled:opacity-50"
           >
             <RefreshCw className={cn("h-4 w-4", punchesQuery.isFetching && "animate-spin")} />
-            Làm mới
+            <span className="hidden 2xl:inline">Làm mới</span>
           </button>
           <button
             type="button"
             onClick={handleSync}
             disabled={syncing}
-            title="Lấy lần chấm mới từ máy chấm công (chạy trên máy I7 có chamcong-web)"
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
+            title={`Đồng bộ máy chấm công MITACO${last ? ` · lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}` : ""}`}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-sm 2xl:px-4 font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
           >
             {syncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
-            {syncing ? "Đang đồng bộ..." : "Đồng bộ máy chấm công"}
+            {syncing ? "Đang đồng bộ..." : (
+              <>
+                <span className="hidden 2xl:inline">Đồng bộ</span>
+              </>
+            )}
           </button>
           <div className="relative" ref={settingsRef}>
             <button
               type="button"
               onClick={() => setSettingsOpen((v) => !v)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 2xl:px-4"
             >
-              <Settings2 className="h-4 w-4" /> Tùy chỉnh
+              <Settings2 className="h-4 w-4" /> <span className="hidden 2xl:inline">Tùy chỉnh</span>
             </button>
             {settingsOpen && (
-              <div className="absolute right-0 top-12 z-40 w-[340px] rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+              <div className="absolute right-0 top-12 z-40 max-h-[75vh] w-[min(340px,calc(100vw-24px))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
                 <h4 className="mb-3 text-sm font-semibold text-slate-900">Tùy chỉnh</h4>
                 <div className="grid grid-cols-2 gap-3 text-xs text-slate-500">
                   <label className="space-y-1">
@@ -384,82 +471,6 @@ export default function TimekeepingPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-        <div className="flex rounded-lg bg-slate-100 p-1">
-          {VIEWS.map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setView(v)}
-              className={cn(
-                "whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition",
-                view === v ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800",
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex items-center rounded-lg border border-blue-100 bg-blue-50">
-          <button
-            type="button"
-            onClick={() => goMonth(shiftMonth(baseMonth, -1))}
-            aria-label="Kỳ trước"
-            className="grid size-9 place-items-center rounded-md text-blue-700 hover:bg-white"
-          >
-            <ChevronLeft className="size-5" />
-          </button>
-          <div className="px-1 text-center leading-tight">
-            <p className="text-sm font-bold text-blue-900">{periodName}</p>
-            <p className="text-[11px] font-medium text-blue-700/80">{from && `${fmtDate(from)} → ${fmtDate(to)}`}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => goMonth(shiftMonth(baseMonth, 1))}
-            aria-label="Kỳ sau"
-            className="grid size-9 place-items-center rounded-md text-blue-700 hover:bg-white"
-          >
-            <ChevronRight className="size-5" />
-          </button>
-        </div>
-
-        <form
-          className="relative min-w-[200px] flex-1 lg:max-w-xs"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setQ(qInput.trim());
-          }}
-        >
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input value={qInput} onChange={(e) => setQInput(e.target.value)} placeholder="Tìm mã / tên, Enter..." className={cn(FIELD, "h-9 pl-9")} />
-        </form>
-
-        {q && (
-          <button
-            type="button"
-            onClick={() => {
-              setQ("");
-              setQInput("");
-            }}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
-          >
-            Xóa lọc
-          </button>
-        )}
-
-        {view === "day" && (
-          <label className="flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 text-sm font-medium text-amber-800">
-            <input type="checkbox" checked={onlyWarn} onChange={(e) => setOnlyWarn(e.target.checked)} className="size-4 accent-amber-500" />
-            Chỉ ca thiếu vào / ra
-          </label>
-        )}
-
-        <span className="ml-auto flex items-center gap-1.5 px-2 text-[13px] font-medium text-slate-500">
-          <Clock className="size-4" /> {info}
-        </span>
-      </div>
-
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Phòng ban</span>
         {[["", "Tất cả", employees.length] as const, ...DEPT_ORDER.filter((d) => d !== NO_DEPT || deptCount.has(NO_DEPT)).map((d) => [d, d, deptCount.get(d) ?? 0] as const)].map(
@@ -484,21 +495,29 @@ export default function TimekeepingPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap divide-x divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
-        <Stat label="Nhân viên" value={emp.length} />
-        <Stat label="Ca đủ vào/ra" value={totals.ca} />
-        <Stat label="Ca thiếu vào / ra" value={totals.miss} tone={totals.miss ? "text-amber-600" : undefined} />
-        <Stat label="Tổng giờ làm" value={fmtMin(totals.mins)} />
-        <Stat label="Tổng +OT" value={fmtMin(totals.plus, true)} tone="text-emerald-700" />
-        <Stat label="Tổng −OT" value={fmtNeg(totals.minus)} tone="text-rose-600" />
-        <Stat label="Clear OT" value={fmtMin(clear, true)} tone={clear < 0 ? "text-rose-600" : "text-emerald-700"} />
-        <Stat
-          label={otCarry.loading ? "Tồn OT cuối kỳ (đang tính…)" : "Tồn OT cuối kỳ"}
-          value={carryEnd === null ? "–" : fmtMin(carryEnd, true)}
-          tone={carryEnd !== null && carryEnd < 0 ? "text-rose-600" : "text-emerald-700"}
-        />
-        <Stat label="OT ngày OFF" value={totals.off ? fmtMin(totals.off, true) : "–"} tone="text-violet-700" />
-      </div>
+      {showTop && (
+        <div className="space-y-1.5">
+          <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
+            Dữ liệu máy chấm công MITACO
+            {last && ` · đồng bộ lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}`}
+          </p>
+        <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:grid-cols-5 xl:grid-cols-9">
+          <Stat label="Nhân viên" value={emp.length} />
+          <Stat label="Ca đủ vào/ra" value={totals.ca} />
+          <Stat label="Ca thiếu vào / ra" value={totals.miss} tone={totals.miss ? "text-amber-600" : undefined} />
+          <Stat label="Tổng giờ làm" value={fmtMin(totals.mins)} />
+          <Stat label="Tổng +OT" value={fmtMin(totals.plus, true)} tone="text-emerald-700" />
+          <Stat label="Tổng −OT" value={fmtNeg(totals.minus)} tone="text-rose-600" />
+          <Stat label="Clear OT" value={fmtMin(clear, true)} tone={clear < 0 ? "text-rose-600" : "text-emerald-700"} />
+          <Stat
+            label={otCarry.loading ? "Tồn OT cuối kỳ (đang tính…)" : "Tồn OT cuối kỳ"}
+            value={carryEnd === null ? "–" : fmtMin(carryEnd, true)}
+            tone={carryEnd !== null && carryEnd < 0 ? "text-rose-600" : "text-emerald-700"}
+          />
+          <Stat label="OT ngày OFF" value={totals.off ? fmtMin(totals.off, true) : "–"} tone="text-violet-700" />
+        </div>
+        </div>
+      )}
 
       <div className={cn("overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm", punchesQuery.isFetching && "opacity-60 transition-opacity")}>
         {!from || !to ? (

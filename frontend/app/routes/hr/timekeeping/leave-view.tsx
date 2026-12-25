@@ -217,8 +217,8 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
   return (
     <>
       <HolidayBar data={leave.data} from={leave.data?.from ?? ""} to={leave.data?.to ?? ""} />
-      <div className={cn("max-h-[calc(100vh-270px)] min-h-[320px] overflow-auto", leave.isFetching && "opacity-70 transition-opacity")}>
-        <table className="w-full border-separate border-spacing-0 text-sm">
+      <div className={cn("max-h-[70dvh] min-h-[320px] overflow-auto overscroll-contain lg:max-h-[calc(100dvh-235px)]", leave.isFetching && "opacity-70 transition-opacity")}>
+        <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-10">
             <tr>
               <th rowSpan={2} className={cn(TH, "text-left")}>Nhân viên</th>

@@ -19,10 +19,14 @@ interface AppShellProps {
   children: ReactNode;
   /** Giữ giao diện cũ cho phần nội dung (trang Chi Tiết Báo Cáo Tháng) */
   classicContent?: boolean;
+  /** Khóa localStorage lưu trạng thái thu gọn menu con (mặc định dùng chung "submenu-collapsed") */
+  collapseKey?: string;
+  /** Chưa có lựa chọn nào được lưu thì menu con thu gọn sẵn */
+  defaultCollapsed?: boolean;
 }
 
 // Khung của Hệ thống quản lý: dock chia nhóm → menu con → nội dung.
-export const AppShell = ({ groups, children, classicContent = false }: AppShellProps) => {
+export const AppShell = ({ groups, children, classicContent = false, collapseKey = STORAGE_KEY, defaultCollapsed = false }: AppShellProps) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { totalUnreadCount } = useChatUnreadCount();
@@ -32,7 +36,7 @@ export const AppShell = ({ groups, children, classicContent = false }: AppShellP
 
   const [hoverKey, setHoverKey] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const itemsRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -43,17 +47,18 @@ export const AppShell = ({ groups, children, classicContent = false }: AppShellP
 
   useEffect(() => {
     try {
-      setCollapsed(localStorage.getItem(STORAGE_KEY) === "true");
+      const saved = localStorage.getItem(collapseKey);
+      setCollapsed(saved === null ? defaultCollapsed : saved === "true");
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [collapseKey, defaultCollapsed]);
 
   const toggleCollapsed = () => {
     const next = !collapsed;
     setCollapsed(next);
     try {
-      localStorage.setItem(STORAGE_KEY, String(next));
+      localStorage.setItem(collapseKey, String(next));
     } catch {
       /* ignore */
     }

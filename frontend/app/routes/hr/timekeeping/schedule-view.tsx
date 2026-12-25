@@ -338,17 +338,17 @@ export function ScheduleView({
           <Camera className="size-4" /> {capturing ? "Đang chụp..." : "Chụp ảnh lịch"}
         </button>
         {unscheduled > 0 && <span className="text-xs text-amber-700">{unscheduled} ô chưa xếp lịch</span>}
-        <span className="ml-auto text-xs text-slate-500">Bấm vào ô để chọn ca / OFF · số nhỏ là giờ vào thực tế</span>
+        <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Bấm vào ô để chọn ca / OFF · số nhỏ là giờ vào thực tế</span>
       </div>
 
       <div ref={captureRef} data-capture-root className="bg-white">
         <p className="hidden px-4 pt-3 text-center text-lg font-bold uppercase text-slate-900" data-only-capture>
           Lịch làm việc · {week === "all" ? periodLabel : typeof week === "number" ? `Tuần ${week + 1}: ${rangeLabel}` : rangeLabel}
         </p>
-        <div data-capture-scroll className="max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto">
+        <div data-capture-scroll className="max-h-[70dvh] min-h-[320px] overflow-auto overscroll-contain lg:max-h-[calc(100dvh-225px)]">
           <table className={cn("w-full table-fixed border-separate border-spacing-0", visible.length > 10 ? "min-w-[1300px]" : "min-w-[700px]")}>
             <colgroup>
-              <col className="w-[200px]" />
+              <col className="w-[132px] sm:w-[200px]" />
               {visible.map((d) => (
                 <col key={d} />
               ))}
