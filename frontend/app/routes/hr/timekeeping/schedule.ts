@@ -1,0 +1,116 @@
+// Phòng ban & lịch làm việc:
+//  - Người xếp lịch bấm từng ô (nhân viên + ngày) để chọn ca hoặc OFF / phép / vắng / lễ. Không có lịch mặc định.
+//  - Ca: Ca thẳng 14:00–22:00; Ca gãy 10:00–14:00 + 18:00–22:00 (máy chỉ chấm 2 lần nên chỉ xét giờ đầu 10:00
+//    và giờ cuối 22:00, giờ giữa bỏ qua); Hành chính (văn phòng); hoặc tự nhập "HH:mm-HH:mm".
+//  - OT tính theo ca: vào sớm hơn giờ bắt đầu + ra muộn hơn giờ kết thúc (vào trễ / ra sớm là −OT).
+//  - Ngày chưa xếp lịch: chỉ để tính OT, tự nhận ca theo giờ vào — Văn phòng là hành chính; phòng khác gần 10:00 là
+//    ca gãy, gần 14:00 là ca thẳng. Không hiện lên bảng lịch.
+
+export const DEPARTMENTS = ["Văn phòng", "Bar", "FOH", "BOH"] as const;
+export type Department = (typeof DEPARTMENTS)[number];
+export const NO_DEPT = "Chưa phân phòng";
+
+export const DEPT_STYLE: Record<string, { dot: string; head: string }> = {
+  "Văn phòng": { dot: "bg-sky-500", head: "bg-sky-50 text-sky-900 border-sky-200" },
+  Bar: { dot: "bg-violet-500", head: "bg-violet-50 text-violet-900 border-violet-200" },
+  FOH: { dot: "bg-emerald-500", head: "bg-emerald-50 text-emerald-900 border-emerald-200" },
+  BOH: { dot: "bg-orange-500", head: "bg-orange-50 text-orange-900 border-orange-200" },
+  [NO_DEPT]: { dot: "bg-slate-400", head: "bg-slate-100 text-slate-700 border-slate-200" },
+};
+
+/** Loại ca có sẵn. shiftTime lưu mã ca ("THANG" | "GAY" | "HC") hoặc khoảng giờ "HH:mm-HH:mm". */
+export const SHIFT_TYPES = {
+  // paid = số phút công của ca (có lịch mà không đi làm → trừ OT đúng số này)
+  THANG: { label: "Ca thẳng", short: "Thẳng", start: "14:00", end: "22:00", detail: "14:00 – 22:00", paid: 480 },
+  GAY: { label: "Ca gãy", short: "Gãy", start: "10:00", end: "22:00", detail: "10:00 – 14:00 + 18:00 – 22:00", paid: 480 },
+  HC: { label: "Hành chính", short: "HC", start: "08:30", end: "17:30", detail: "08:30 – 17:30 (nghỉ trưa 1 tiếng)", paid: 480 },
+} as const;
+export type ShiftCode = keyof typeof SHIFT_TYPES;
+export const SHIFT_CODES = Object.keys(SHIFT_TYPES) as ShiftCode[];
+
+export interface ShiftRange {
+  start: string;
+  end: string;
+  label: string;
+  short: string;
+  detail: string;
+  paid: number;
+}
+/** Mã ca / khoảng giờ → giờ bắt đầu, kết thúc */
+const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+export function shiftRange(code: string | null | undefined): ShiftRange | null {
+  if (!code) return null;
+  if (code in SHIFT_TYPES) return { ...SHIFT_TYPES[code as ShiftCode] };
+  const m = code.match(/^(\d{2}:\d{2})-(\d{2}:\d{2})$/);
+  if (!m) return null;
+  let paid = toMin(m[2]) - toMin(m[1]);
+  if (paid <= 0) paid += 1440;
+  return { start: m[1], end: m[2], paid, label: "Ca riêng", short: `${m[1].replace(/^0/, "")}-${m[2].replace(/^0/, "")}`, detail: `${m[1]} – ${m[2]}` };
+}
+
+/** Thứ tự nút chọn ca theo phòng ban */
+export const shiftsOf = (dept: string): ShiftCode[] => (dept === "Văn phòng" ? ["HC", "THANG", "GAY"] : ["THANG", "GAY", "HC"]);
+
+/** Tự nhận ca thẳng / ca gãy theo giờ vào thực tế: gần giờ bắt đầu ca nào hơn thì là ca đó */
+export function autoShift(inHm: string, dept?: string): ShiftCode {
+  if (dept === "Văn phòng") return "HC";
+  const x = toMin(inHm);
+  return Math.abs(x - toMin(SHIFT_TYPES.GAY.start)) < Math.abs(x - toMin(SHIFT_TYPES.THANG.start)) ? "GAY" : "THANG";
+}
+
+export type PlanStatus = "WORK" | "OFF" | "P" | "ABSENT" | "HOLIDAY";
+export const STATUS: Record<PlanStatus, { label: string; short: string; cls: string }> = {
+  WORK: { label: "Đi làm", short: "X", cls: "text-slate-900" },
+  OFF: { label: "Nghỉ tuần", short: "OFF", cls: "bg-emerald-100 text-emerald-700" },
+  P: { label: "Nghỉ phép năm", short: "AL", cls: "bg-blue-100 text-blue-700" },
+  ABSENT: { label: "Nghỉ không lương", short: "UP", cls: "bg-rose-100 text-rose-700" },
+  HOLIDAY: { label: "Nghỉ lễ", short: "PH", cls: "bg-violet-100 text-violet-700" },
+};
+
+export interface TimeEmployeeInfo {
+  maChamCong: number;
+  maNhanVien: string;
+  tenNhanVien: string;
+  department: "" | Department;
+  position: string;
+  leaveOpening?: { days: number; month: string; note: string } | null;
+  otOpening?: { minutes: number; note: string } | null;
+}
+
+export interface ScheduleDay {
+  maChamCong: number;
+  date: string;
+  status: PlanStatus;
+  shiftTime: string | null;
+  note: string;
+  byName: string;
+}
+
+export interface Plan {
+  status: PlanStatus;
+  /** Mã ca hoặc "HH:mm-HH:mm" */
+  shiftTime: string | null;
+  note?: string;
+  /** Chưa xếp lịch, hệ thống tự nhận ca theo giờ vào (chỉ để tính OT) */
+  auto: boolean;
+}
+
+/** Phòng ban dùng để xếp nhóm */
+/** Phòng ban lạ (tên cũ, dữ liệu cache) → coi như chưa phân phòng */
+export const deptOf = (e?: TimeEmployeeInfo): string => ((DEPARTMENTS as readonly string[]).includes(e?.department ?? "") ? e!.department : NO_DEPT);
+
+/** Lịch của 1 ngày đã xếp (null = chưa xếp) */
+export function scheduledPlan(ma: number, date: string, overrides: Map<string, ScheduleDay>): Plan | null {
+  const o = overrides.get(`${ma}:${date}`);
+  return o ? { status: o.status, shiftTime: o.shiftTime, note: o.note, auto: false } : null;
+}
+
+/** Lịch để tính OT: đã xếp, hoặc tự nhận theo giờ vào thực tế (inHm) nếu chưa xếp */
+export function planForOt(ma: number, date: string, overrides: Map<string, ScheduleDay>, dept: string, inHm: string | null): Plan | null {
+  const p = scheduledPlan(ma, date, overrides);
+  if (p) return p;
+  return inHm ? { status: "WORK", shiftTime: autoShift(inHm, dept), auto: true } : null;
+}
+
+/** Thứ tự nhóm phòng ban */
+export const DEPT_ORDER = [...DEPARTMENTS, NO_DEPT];

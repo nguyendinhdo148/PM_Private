@@ -33,10 +33,10 @@ export default [
       "routes/hr/employee/index.tsx",
     ),
 
-    // Quản lý chấm công
+    // Quản lý chấm công: dữ liệu máy chấm công MITACO (thay trang chấm công cũ)
     route(
       "hr/attendance",
-      "routes/hr/attendance/index.tsx",
+      "routes/hr/timekeeping/index.tsx",
     ),
   ]),
 

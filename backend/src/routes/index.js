@@ -24,7 +24,7 @@ import cancelReportRoutes from "./cancelReport.js";
 import bottleKeepRoutes from "./bottleKeep.js";
 import aiRoutes from "./ai-routes.js";
 import employeeRoutes from "./employee.js";
-import attendanceRoutes from "./attendance.js";
+import timekeepingRoutes from "./timekeeping.js";
 import cowRoutes from "./cow.js";
 
 import trainingLessonRoutes from "./trainingLessons.js";
@@ -54,7 +54,8 @@ router.use("/funds", fundRoutes);
 router.use("/dishes", dishRoutes);
 router.use("/set-menus", setMenuRoutes);
 router.use("/kitchen-tickets", kitchenTicketRoutes);
-router.use("/attendance", attendanceRoutes);
+// Chấm công (dữ liệu máy chấm công MITACO)
+router.use("/timekeeping", timekeepingRoutes);
 router.use("/cows", cowRoutes);
 
 // Hoa hồng rượu

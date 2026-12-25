@@ -27,5 +27,9 @@
     "socket.io": "^4.7.5",
     "zod": "^3.23.0",
     "zod-express-middleware": "^1.2.0"
+  },
+  "optionalDependencies": {
+    "msnodesqlv8": "^6.3.1",
+    "mssql": "^12.8.9"
   }
 }
