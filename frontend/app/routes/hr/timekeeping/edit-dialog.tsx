@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { deleteData, postData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
-import { addDays, anchor, dow, fmtDate, fmtMin, fmtNeg, fmtTime, type Punch, type Shift } from "./shifts";
+import { addDays, anchor, dow, fmtDate, fmtMin, fmtNeg, fmtTime, type Punch, type Shift, EARLY_OT_MIN } from "./shifts";
 
 const FIELD =
   "h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
@@ -262,7 +262,8 @@ export function EditShiftDialog({ shift, maxHours, onClose }: { shift: Shift | n
             </p>
             {s.ot && s.plan?.start && (
               <p className="text-[11px] leading-tight text-slate-500">
-                vào {s.ot.early >= 0 ? "sớm" : "trễ"} {fmtMin(Math.abs(s.ot.early))} · ra {s.ot.late >= 0 ? "muộn" : "sớm"} {fmtMin(Math.abs(s.ot.late))}
+                vào {s.ot.early >= 0 ? "sớm" : "trễ"} {fmtMin(Math.abs(s.ot.early))}
+                {s.ot.early > 0 && s.ot.early < EARLY_OT_MIN && " (dưới 30p, không tính OT)"} · ra {s.ot.late >= 0 ? "muộn" : "sớm"} {fmtMin(Math.abs(s.ot.late))}
               </p>
             )}
             {s.adjMin !== 0 && <p className="text-xs font-semibold text-blue-700">{fmtMin(s.adjMin, true)} sửa tay</p>}

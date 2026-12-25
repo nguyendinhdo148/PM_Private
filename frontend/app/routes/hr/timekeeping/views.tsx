@@ -90,7 +90,7 @@ const planNote = (s: Shift) => {
   if (!s.plan) return "";
   const head = `Ca: ${s.plan.label}${s.plan.detail ? ` ${s.plan.detail}` : ""}${s.plan.auto && s.plan.start ? " (chưa xếp lịch, tự nhận)" : ""}`;
   if (!s.ot || !s.plan.start) return head;
-  return `${head}\nVào ${s.ot.early >= 0 ? "sớm" : "trễ"} ${fmtMin(Math.abs(s.ot.early))} · ra ${s.ot.late >= 0 ? "muộn" : "sớm"} ${fmtMin(Math.abs(s.ot.late))}`;
+  return `${head}\nVào ${s.ot.early >= 0 ? "sớm" : "trễ"} ${fmtMin(Math.abs(s.ot.early))}${s.ot.early > 0 && s.ot.early < 30 ? " (dưới 30p, không tính)" : ""} · ra ${s.ot.late >= 0 ? "muộn" : "sớm"} ${fmtMin(Math.abs(s.ot.late))}`;
 };
 
 /** Giải thích vì sao đoán lần chấm lẻ là giờ vào hay giờ ra */
@@ -570,7 +570,7 @@ export function OtView({
       </div>
       <Legend>
         <span>
-          OT theo ca: vào sớm / ra muộn = <b className="text-emerald-700">+OT</b>, vào trễ / ra sớm = <b className="text-rose-600">−OT</b>
+          OT theo ca: vào sớm từ 30 phút / ra muộn = <b className="text-emerald-700">+OT</b>, vào trễ / ra sớm = <b className="text-rose-600">−OT</b>
         </span>
         <span>Ca thẳng 14:00–22:00 · Ca gãy xét 10:00 và 22:00 (bỏ giờ giữa)</span>
         <span>

@@ -122,6 +122,8 @@ export function findAbsences(
 }
 
 const DUP_MIN = 30;
+/** Vào sớm hơn giờ bắt đầu ca từ chừng này phút trở lên mới tính +OT */
+export const EARLY_OT_MIN = 30;
 const NORMAL_HOURS = 9;
 const NIGHT_FROM = 21;
 const NIGHT_TO = 6;
@@ -210,7 +212,9 @@ function calcOT(inP: Punch, out: Punch, day: string, plan: Plan | null, otAt: st
     if (end <= start) end += 86400000; // ca qua đêm
     const early = (start - t(inP)) / 60000;
     const late = (t(out) - end) / 60000;
-    return { plus: Math.max(0, early) + Math.max(0, late), minus: Math.max(0, -early) + Math.max(0, -late), early, late };
+    // Vào sớm chỉ tính OT khi sớm từ EARLY_OT_MIN phút trở lên (tính cả khoảng sớm); dưới mức đó bỏ qua
+    const earlyOt = early >= EARLY_OT_MIN ? early : 0;
+    return { plus: earlyOt + Math.max(0, late), minus: Math.max(0, -early) + Math.max(0, -late), early, late };
   }
   const diff = (t(out) - at(day, otAt || "22:00")) / 60000;
   return { plus: Math.max(0, diff), minus: Math.max(0, -diff), early: 0, late: diff };
