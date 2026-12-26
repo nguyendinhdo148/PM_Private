@@ -283,6 +283,7 @@ export const getEmployees = async (req, res) => {
         tenNhanVien: e.tenNhanVien,
         department: e.department || "",
         position: e.position || "",
+        onLeave: e.onLeave?.since ? { since: e.onLeave.since, note: e.onLeave.note || "" } : null,
         otOpening: typeof e.otOpening?.minutes === "number" ? { minutes: e.otOpening.minutes, note: e.otOpening.note || "" } : null,
         leaveOpening: e.leaveOpening?.month
           ? { days: e.leaveOpening.days, phDays: e.leaveOpening.phDays ?? 0, month: e.leaveOpening.month, note: e.leaveOpening.note || "" }
@@ -297,7 +298,7 @@ export const getEmployees = async (req, res) => {
 export const updateEmployee = async (req, res) => {
   try {
     const set = {};
-    for (const k of ["department", "position", "leaveOpening"]) if (req.body[k] !== undefined) set[k] = req.body[k];
+    for (const k of ["department", "position", "onLeave"] /* leaveOpening: đã khóa */) if (req.body[k] !== undefined) set[k] = req.body[k];
     const e = await TimeEmployee.findByIdAndUpdate(Number(req.params.ma), { $set: set }, { new: true, runValidators: true }).lean();
     if (!e) return res.status(404).json({ message: "Không tìm thấy nhân viên" });
     res.json({ ok: true });

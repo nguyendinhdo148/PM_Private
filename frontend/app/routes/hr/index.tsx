@@ -130,8 +130,11 @@ const HRPage = () => {
     queryFn: () => fetchData<{ rows: LeaveRow[] }>(`/timekeeping/leave?${new URLSearchParams({ month, startDay: String(START_DAY) })}`),
   });
 
-  const employees = employeesQ.data ?? NO_EMP;
-  const empByMa = useMemo(() => new Map(employees.map((e) => [e.maChamCong, e])), [employees]);
+  const allEmployees = employeesQ.data ?? NO_EMP;
+  // Người tạm nghỉ dài hạn không tính vào lịch / vắng / chưa xếp lịch
+  const employees = useMemo(() => allEmployees.filter((e) => !e.onLeave), [allEmployees]);
+  const awayList = allEmployees.filter((e) => e.onLeave);
+  const empByMa = useMemo(() => new Map(allEmployees.map((e) => [e.maChamCong, e])), [allEmployees]);
   const deptOfMa = useCallback((ma: number) => deptOf(empByMa.get(ma)), [empByMa]);
   const overrides = useMemo(() => new Map((scheduleQ.data ?? NO_SCHED).map((d) => [`${d.maChamCong}:${d.date}`, d])), [scheduleQ.data]);
   const weekOverrides = useMemo(() => new Map((weekQ.data ?? NO_SCHED).map((d) => [`${d.maChamCong}:${d.date}`, d])), [weekQ.data]);
@@ -185,8 +188,13 @@ const HRPage = () => {
     miss: 0,
   });
   const clear = totals.plus - totals.minus;
-  const balances = emp
-    .map((e) => ({ ma: e.ma, ten: e.ten, end: ledgerRow(ledger, e.ma, e.plus - e.minus)?.end ?? null }))
+  // Tồn OT của mọi nhân viên (kỳ mới chưa có lần chấm thì tồn = chuyển sang từ kỳ trước)
+  const empSum = new Map(emp.map((e) => [e.ma, e]));
+  const balances = allEmployees
+    .map((x) => {
+      const e = empSum.get(x.maChamCong);
+      return { ma: x.maChamCong, ten: x.tenNhanVien, end: ledgerRow(ledger, x.maChamCong, e ? e.plus - e.minus : 0)?.end ?? null };
+    })
     .filter((b): b is { ma: number; ten: string; end: number } => b.end !== null);
   const carryEnd = ledger ? balances.reduce((a, b) => a + b.end, 0) : null;
   const topPlus = [...balances].sort((a, b) => b.end - a.end).filter((b) => b.end > 0).slice(0, 5);
@@ -252,7 +260,7 @@ const HRPage = () => {
               label="Nhân viên"
               value={employees.length}
               icon={<Users className="size-5" />}
-              sub={byDept.map((d) => `${d.dept} ${d.people}`).join(" · ")}
+              sub={`${byDept.map((d) => `${d.dept} ${d.people}`).join(" · ")}${awayList.length ? ` · ${awayList.length} tạm nghỉ` : ""}`}
             />
             <Kpi label="Đang làm" value={working.length} icon={<UserCheck className="size-5" />} tone="text-emerald-700" sub={`${done.length} người đã xong ca hôm nay`} />
             <Kpi

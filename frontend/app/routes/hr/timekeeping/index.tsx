@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Clock, CloudDownload, RefreshCw, Search, Settings2 } from "lucide-react";
+import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Clock, CloudDownload, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
-import { EditShiftDialog, isHm, TimeInput } from "./edit-dialog";
+import { EditShiftDialog } from "./edit-dialog";
 import {
   addDays,
   anchor,
@@ -24,10 +24,11 @@ import {
   type Punch,
   type Shift,
 } from "./shifts";
-import { AGENT_URL_KEY, AgentUnreachableError, getAgentUrl, syncTimekeeping, type TimekeepingStatus } from "./sync";
+import { AgentUnreachableError, getAgentUrl, syncTimekeeping, type TimekeepingStatus } from "./sync";
 import { DayView, LogView, MonthView, OtView } from "./views";
 import { ScheduleView } from "./schedule-view";
 import { LeaveView, type Holiday } from "./leave-view";
+import { AwayContext } from "./away-hint";
 import { ledgerRow, useOtCarry } from "./ot-carry";
 import { DEPT_ORDER, DEPT_STYLE, deptOf, NO_DEPT, planForOt, scheduledPlan, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
 
@@ -65,18 +66,19 @@ const timeAgo = (iso: string) =>
 export default function TimekeepingPage() {
   const queryClient = useQueryClient();
   const [view, setView] = useState<View>("month");
-  const [startDay, setStartDay] = useState(26);
-  const [month, setMonth] = useState("");
-  const [range, setRange] = useState({ from: "", to: "" });
-  const [otAt, setOtAt] = useState("22:00");
-  const [otInput, setOtInput] = useState("22:00");
-  const [maxH, setMaxH] = useState(16);
+  // Cố định (đã bỏ phần Tùy chỉnh): kỳ bắt đầu ngày 26, mốc OT 22:00, ca dài tối đa 16 giờ
+  const startDay = 26;
+  // Luôn mở ở kỳ công hiện tại (kỳ chứa ngày hôm nay)
+  const [month, setMonth] = useState(() => monthOfDate(todayKey(), 26));
+  const [range, setRange] = useState(() => periodOf(monthOfDate(todayKey(), 26), 26));
+  const otAt = "22:00";
+  const maxH = 16;
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
   const [onlyWarn, setOnlyWarn] = useState(false);
   /** Lọc phòng ban: "" = tất cả */
   const [dept, setDept] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showAway, setShowAway] = useState(false);
   // Số liệu tổng mặc định hiện; bấm "Số liệu" để ẩn / hiện (nhớ lựa chọn)
   const [showTop, setShowTop] = useState(true);
   useEffect(() => {
@@ -87,11 +89,10 @@ export default function TimekeepingPage() {
       localStorage.setItem("tk-show-top", String(!v));
       return !v;
     });
-  const [agentUrl, setAgentUrl] = useState(getAgentUrl);
+  const agentUrl = getAgentUrl();
   const [syncing, setSyncing] = useState(false);
   /** Ca đang sửa: nhớ theo nhân viên + ngày + lần chấm, để dữ liệu tải lại vẫn tìm lại được */
   const [editing, setEditing] = useState<{ ma: number; day: string; id: Punch["id"] } | null>(null);
-  const settingsRef = useRef<HTMLDivElement>(null);
 
   const status = useQuery({
     queryKey: ["timekeeping-status"],
@@ -104,21 +105,9 @@ export default function TimekeepingPage() {
     setRange(periodOf(m, sd));
   };
 
-  // Mặc định: kỳ công chứa ngày có dữ liệu mới nhất
-  useEffect(() => {
-    if (month || status.isLoading) return;
-    goMonth(monthOfDate(status.data?.maxDate || todayKey(), sd));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status.isLoading]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const close = (e: MouseEvent) => !settingsRef.current?.contains(e.target as Node) && setSettingsOpen(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [settingsOpen]);
-
   const { from, to } = range;
+  const currentMonth = monthOfDate(todayKey(), sd);
+  const isCurrent = month === currentMonth && from === periodOf(currentMonth, sd).from && to === periodOf(currentMonth, sd).to;
   // Lấy rộng thêm 1 ngày mỗi đầu để ghép đúng ca qua 0h ở biên kỳ
   const punchesQuery = useQuery({
     queryKey: ["timekeeping-punches", from, to, q],
@@ -176,12 +165,23 @@ export default function TimekeepingPage() {
     return m;
   }, [employees]);
   // Lịch làm việc: mọi nhân viên (kể cả chưa có lần chấm), lọc theo phòng ban + ô tìm kiếm
-  const scheduleEmployees = useMemo(() => {
+  const filteredEmployees = useMemo(() => {
     const k = fold(q.trim());
     return employees.filter(
       (e) => (!dept || deptOf(e) === dept) && (!k || fold(e.tenNhanVien).includes(k) || String(e.maChamCong).includes(k)),
     );
   }, [employees, dept, q]);
+  // Người tạm nghỉ dài hạn: ẩn khỏi lịch / bảng công (trừ khi bấm xem "Tạm nghỉ")
+  const awayCount = useMemo(() => employees.filter((e) => e.onLeave).length, [employees]);
+  const away = useMemo(() => {
+    const byDept = new Map<string, number>();
+    for (const e of filteredEmployees) if (e.onLeave) byDept.set(deptOf(e), (byDept.get(deptOf(e)) ?? 0) + 1);
+    return { byDept, show: showAway, toggle: () => setShowAway((v) => !v) };
+  }, [filteredEmployees, showAway]);
+  const scheduleEmployees = useMemo(
+    () => (showAway ? filteredEmployees : filteredEmployees.filter((e) => !e.onLeave)),
+    [filteredEmployees, showAway],
+  );
   const days = useMemo(() => {
     const out: string[] = [];
     for (let d = from; from && to && d <= to && out.length < 62; d = addDays(d, 1)) out.push(d);
@@ -195,20 +195,23 @@ export default function TimekeepingPage() {
   const absences = useMemo(
     () =>
       findAbsences(
-        scheduleEmployees.map((e) => ({ ma: e.maChamCong, ten: e.tenNhanVien })),
+        filteredEmployees.map((e) => ({ ma: e.maChamCong, ten: e.tenNhanVien })),
         days,
         shifts,
-        (ma, d) => scheduledPlan(ma, d, overrides),
+        // Từ ngày tạm nghỉ trở đi không tính vắng
+        (ma, d) => {
+          const since = empByMa.get(ma)?.onLeave?.since;
+          return since && d >= since ? null : scheduledPlan(ma, d, overrides);
+        },
         todayKey(),
       ),
-    [scheduleEmployees, days, shifts, overrides],
+    [filteredEmployees, days, shifts, overrides, empByMa],
   );
   const emp = useMemo(() => summarize(shifts, adjusts, absences), [shifts, adjusts, absences]);
   // Tồn OT cộng dồn qua các kỳ (từ 26/12/2026); chỉ tính khi đang xem đúng 1 kỳ công
   const isPeriodView = Boolean(month) && periodOf(month, sd).from === from && periodOf(month, sd).to === to;
   const otCarry = useOtCarry({ month: isPeriodView ? month : "", startDay: sd, otAt, maxH: maxH || 16, employees, deptOfMa });
   const ledger = otCarry.ledger;
-  const carryEnd = ledger ? emp.reduce((a, e) => a + (ledgerRow(ledger, e.ma, e.plus - e.minus)?.end ?? 0), 0) : null;
   // Bảng công tháng: hiện mọi nhân viên (kể cả kỳ chưa có lần chấm) để thấy lịch đã xếp
   const monthEmp = useMemo(() => {
     const have = new Set(emp.map((e) => e.ma));
@@ -217,6 +220,8 @@ export default function TimekeepingPage() {
       .map((e) => blankSummary(e.maChamCong, e.tenNhanVien));
     return [...emp, ...blank].sort((a, b) => a.ma - b.ma);
   }, [emp, scheduleEmployees]);
+  // Tồn OT cuối kỳ: tính cho mọi nhân viên, kể cả kỳ mới chưa có lần chấm (tồn chuyển sang từ kỳ trước)
+  const carryEnd = ledger ? monthEmp.reduce((a, e) => a + (ledgerRow(ledger, e.ma, e.plus - e.minus)?.end ?? 0), 0) : null;
   const totals = emp.reduce(
     (a, e) => ({ ca: a.ca + e.ca, miss: a.miss + e.miss, mins: a.mins + e.mins, plus: a.plus + e.plus, minus: a.minus + e.minus, off: a.off + e.off }),
     { ca: 0, miss: 0, mins: 0, plus: 0, minus: 0, off: 0 },
@@ -230,7 +235,7 @@ export default function TimekeepingPage() {
   const period = month ? periodOf(month, sd) : null;
   const isPeriod = period && period.from === from && period.to === to;
   const periodName = isPeriod ? `Kỳ công tháng ${month.slice(5)}/${month.slice(0, 4)}` : "Khoảng ngày tùy chọn";
-  const baseMonth = month || monthOfDate(status.data?.maxDate || todayKey(), sd);
+  const baseMonth = month || monthOfDate(todayKey(), sd);
 
   const info =
     view === "month"
@@ -238,7 +243,7 @@ export default function TimekeepingPage() {
       : view === "schedule" || view === "leave"
         ? `${scheduleEmployees.length} nhân viên`
       : view === "ot"
-        ? `${emp.length} nhân viên`
+        ? `${monthEmp.length} nhân viên`
         : view === "day"
           ? `${shifts.length} ca · ${totals.miss} ca thiếu chấm`
           : `${logPunches.length} lần chấm`;
@@ -307,6 +312,15 @@ export default function TimekeepingPage() {
             <ChevronRight className="size-5" />
           </button>
         </div>
+        {!isCurrent && (
+          <button
+            type="button"
+            onClick={() => goMonth(currentMonth)}
+            className="h-9 rounded-lg border border-blue-200 bg-white px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+          >
+            Về kỳ hiện tại
+          </button>
+        )}
 
         <form
           className="relative min-w-[160px] flex-1 lg:max-w-xs"
@@ -381,93 +395,6 @@ export default function TimekeepingPage() {
               </>
             )}
           </button>
-          <div className="relative" ref={settingsRef}>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen((v) => !v)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 2xl:px-4"
-            >
-              <Settings2 className="h-4 w-4" /> <span className="hidden 2xl:inline">Tùy chỉnh</span>
-            </button>
-            {settingsOpen && (
-              <div className="absolute right-0 top-12 z-40 max-h-[75vh] w-[min(340px,calc(100vw-24px))] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-                <h4 className="mb-3 text-sm font-semibold text-slate-900">Tùy chỉnh</h4>
-                <div className="grid grid-cols-2 gap-3 text-xs text-slate-500">
-                  <label className="space-y-1">
-                    Kỳ công (tháng)
-                    <input type="month" value={month} onChange={(e) => e.target.value && goMonth(e.target.value)} className={FIELD} />
-                  </label>
-                  <label className="space-y-1">
-                    Ngày bắt đầu kỳ
-                    <input
-                      type="number"
-                      min={1}
-                      max={28}
-                      value={startDay}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        setStartDay(v);
-                        if (month && v >= 1 && v <= 28) setRange(periodOf(month, v));
-                      }}
-                      className={FIELD}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    Từ ngày
-                    <input type="date" value={from} max={to} onChange={(e) => e.target.value && setRange((r) => ({ ...r, from: e.target.value }))} className={FIELD} />
-                  </label>
-                  <label className="space-y-1">
-                    Đến ngày
-                    <input type="date" value={to} min={from} onChange={(e) => e.target.value && setRange((r) => ({ ...r, to: e.target.value }))} className={FIELD} />
-                  </label>
-                  <label className="space-y-1">
-                    Mốc OT (ngày không có ca)
-                    <TimeInput
-                      value={otInput}
-                      onChange={(v) => {
-                        setOtInput(v);
-                        if (isHm(v)) setOtAt(v);
-                      }}
-                      className={cn(FIELD, "font-mono")}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    Ca dài tối đa (giờ)
-                    <input type="number" min={4} max={24} value={maxH} onChange={(e) => setMaxH(Number(e.target.value))} className={FIELD} />
-                  </label>
-                  <label className="col-span-2 space-y-1">
-                    Địa chỉ chamcong-web (chỉ cần khi backend không đọc được SQL)
-                    <input
-                      value={agentUrl}
-                      onChange={(e) => {
-                        setAgentUrl(e.target.value);
-                        localStorage.setItem(AGENT_URL_KEY, e.target.value.trim());
-                      }}
-                      placeholder="http://localhost:3000"
-                      className={FIELD}
-                    />
-                  </label>
-                </div>
-                {status.data?.minDate && status.data.maxDate && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRange({ from: status.data!.minDate!, to: status.data!.maxDate! });
-                      setSettingsOpen(false);
-                    }}
-                    className="mt-3 h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Toàn bộ dữ liệu ({fmtDate(status.data.minDate)} → {fmtDate(status.data.maxDate)})
-                  </button>
-                )}
-                <p className="mt-3 text-xs leading-relaxed text-slate-500">
-                  Kỳ công tháng M: từ ngày 26 tháng M-1 đến 25 tháng M. Ca ghép theo thời gian, được qua 0h nhưng phải ra trước 6h sáng hôm sau.
-                  Chấm lại trong vòng 30 phút là chấm trùng: giờ vào lấy lần đầu, giờ ra lấy lần sau cùng. Ca chỉ chấm 1 lần: so với giờ vào / ra
-                  quen thuộc của chính nhân viên đó để biết là quên chấm giờ vào hay giờ ra.
-                </p>
-              </div>
-            )}
-          </div>
         </div>
       </div>
 
@@ -490,6 +417,19 @@ export default function TimekeepingPage() {
             </button>
           ),
         )}
+        {awayCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAway((v) => !v)}
+            title={showAway ? "Ẩn người tạm nghỉ dài hạn" : "Hiện cả người tạm nghỉ dài hạn (để cho đi làm lại: bấm ⇄ cạnh tên)"}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-full border border-dashed px-3 text-xs font-semibold transition",
+              showAway ? "border-slate-600 bg-slate-600 text-white" : "border-slate-300 bg-white text-slate-500 hover:border-slate-500",
+            )}
+          >
+            Tạm nghỉ <span className={cn("tabular-nums", showAway ? "text-white/70" : "text-slate-400")}>{awayCount}</span>
+          </button>
+        )}
         {deptCount.has(NO_DEPT) && (
           <span className="ml-1 text-xs text-amber-700">· {deptCount.get(NO_DEPT)} người chưa phân phòng: bấm icon ⇄ cạnh tên để chọn</span>
         )}
@@ -502,7 +442,7 @@ export default function TimekeepingPage() {
             {last && ` · đồng bộ lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}`}
           </p>
         <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:grid-cols-5 xl:grid-cols-9">
-          <Stat label="Nhân viên" value={emp.length} />
+          <Stat label="Nhân viên" value={monthEmp.length} />
           <Stat label="Ca đủ vào/ra" value={totals.ca} />
           <Stat label="Ca thiếu vào / ra" value={totals.miss} tone={totals.miss ? "text-amber-600" : undefined} />
           <Stat label="Tổng giờ làm" value={fmtMin(totals.mins)} />
@@ -519,6 +459,7 @@ export default function TimekeepingPage() {
         </div>
       )}
 
+      <AwayContext.Provider value={away}>
       <div className={cn("overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm", punchesQuery.isFetching && "opacity-60 transition-opacity")}>
         {!from || !to ? (
           <div className="py-16 text-center text-sm text-slate-500">Đang tải…</div>
@@ -542,13 +483,14 @@ export default function TimekeepingPage() {
         ) : view === "leave" ? (
           <LeaveView month={baseMonth} startDay={sd} employees={scheduleEmployees} />
         ) : view === "ot" ? (
-          <OtView emp={emp} otAt={otAt} onEdit={openEdit} ledger={ledger} />
+          <OtView emp={monthEmp} otAt={otAt} onEdit={openEdit} ledger={ledger} />
         ) : view === "day" ? (
           <DayView shifts={onlyWarn ? shifts.filter((s) => s.missing) : shifts} onEdit={openEdit} />
         ) : (
           <LogView punches={logPunches} />
         )}
       </div>
+      </AwayContext.Provider>
       <EditShiftDialog shift={editShift} maxHours={maxH || 16} onClose={() => setEditing(null)} />
     </div>
   );

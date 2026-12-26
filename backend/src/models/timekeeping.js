@@ -31,6 +31,8 @@ const timeEmployeeSchema = new mongoose.Schema(
     position: { type: String, trim: true, default: "" },
     // Số phép tồn khi bắt đầu dùng hệ thống (tổ chức đã có phép dồn từ trước):
     // days = số phép còn lại vào ĐẦU kỳ công tháng `month` (YYYY-MM), trước khi cộng phép của kỳ đó
+    // Tạm nghỉ dài hạn (vd. tai nạn): ẩn khỏi lịch / bảng công, không tính vắng. null = đang đi làm
+    onLeave: { type: { since: { type: String }, note: { type: String, default: "" } }, default: null },
     // Số phút OT tồn đã chốt đến 25/12/2026 (có thể âm). Nhập 1 lần trong DB, API không cho sửa.
     otOpening: { type: { minutes: { type: Number }, note: { type: String, default: "" } }, default: null },
     leaveOpening: {

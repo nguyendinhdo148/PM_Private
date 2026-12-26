@@ -41,11 +41,13 @@ router.patch(
     body: z.object({
       department: z.enum(["", "Văn phòng", "Bar", "FOH", "BOH"]).optional(),
       position: z.string().trim().max(100).optional(),
-      // Số phép tồn ban đầu (null = xóa)
-      leaveOpening: z
-        .object({ days: z.number().min(-100).max(1000), phDays: z.number().min(-100).max(1000).optional(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), note: z.string().trim().max(200).optional() })
-        .nullable()
-        .optional(),
+      // Tạm nghỉ dài hạn (null = đi làm lại)
+      onLeave: z.object({ since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().trim().max(200).optional() }).nullable().optional(),
+      // Số phép tồn ban đầu: đã chốt, khóa không cho sửa qua API (mở lại: bỏ comment)
+      // leaveOpening: z
+      // .object({ days: z.number().min(-100).max(1000), phDays: z.number().min(-100).max(1000).optional(), month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), note: z.string().trim().max(200).optional() })
+      // .nullable()
+      // .optional(),
     }),
   }),
   updateEmployee,

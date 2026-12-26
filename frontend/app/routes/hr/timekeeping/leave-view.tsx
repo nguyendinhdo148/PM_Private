@@ -4,6 +4,7 @@ import { CalendarPlus, PartyPopper, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteData, fetchData, patchData, updateData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
+import { AwayHint } from "./away-hint";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errMsg } from "./edit-dialog";
 import { fmtDate } from "./shifts";
@@ -121,8 +122,8 @@ function HolidayBar({ data, from, to }: { data: LeaveData | undefined; from: str
   );
 }
 
-/** Nhập số phép tồn ban đầu (tổ chức đã có phép dồn trước khi dùng hệ thống) */
-function OpeningDialog({ emp, row, startMonth, onClose }: { emp: TimeEmployeeInfo; row: LeaveRow; startMonth: string; onClose: () => void }) {
+/** Nhập số phép tồn ban đầu (tổ chức đã có phép dồn trước khi dùng hệ thống). Hiện đã khóa, không dùng trên giao diện. */
+export function OpeningDialog({ emp, row, startMonth, onClose }: { emp: TimeEmployeeInfo; row: LeaveRow; startMonth: string; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [days, setDays] = useState(row.opening ? String(row.opening.days) : "");
   const [phDays, setPhDays] = useState(row.opening ? String(row.opening.phDays ?? 0) : "");
@@ -200,7 +201,8 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
     queryFn: () => fetchData<LeaveData>(`/timekeeping/leave?${new URLSearchParams({ month, startDay: String(startDay) })}`),
     placeholderData: (prev) => prev,
   });
-  const [editing, setEditing] = useState<number | null>(null);
+  // Đã khóa sửa số tồn ban đầu
+  // const [editing, setEditing] = useState<number | null>(null);
   const rowOf = useMemo(() => new Map((leave.data?.rows ?? []).map((r) => [r.maChamCong, r])), [leave.data]);
   const groups = useMemo(() => {
     const by = new Map<string, TimeEmployeeInfo[]>();
@@ -211,8 +213,8 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
     }
     return DEPT_ORDER.filter((d) => by.has(d)).map((dept) => ({ dept, list: by.get(dept)! }));
   }, [employees]);
-  const editEmp = editing !== null ? employees.find((e) => e.maChamCong === editing) : undefined;
-  const editRow = editing !== null ? rowOf.get(editing) : undefined;
+  // const editEmp = editing !== null ? employees.find((e) => e.maChamCong === editing) : undefined;
+  // const editRow = editing !== null ? rowOf.get(editing) : undefined;
 
   return (
     <>
@@ -251,6 +253,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                   <td colSpan={10} className={cn("border-y px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
                     <span className={cn("mr-1.5 inline-block size-2 rounded-full", DEPT_STYLE[dept]?.dot)} />
                     {dept} · {list.length} người
+                    <AwayHint dept={dept} />
                   </td>
                 </tr>
                 {list.map((e) => {
@@ -289,6 +292,11 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                         </>
                       )}
                       <td className={cn(TD, "border-l-2 border-l-slate-200 font-sans")}>
+                        {/* Đã khóa: số tồn ban đầu đã nhập đủ, không cho sửa trên giao diện (mở lại: bỏ comment nút Nhập phép tồn + OpeningDialog) */}
+                        <span className="text-xs text-slate-600" title={r?.opening?.note || undefined}>
+                          {r?.opening ? `AL ${num(r.opening.days)} · PH ${num(r.opening.phDays ?? 0)}` : "–"}
+                        </span>
+                        {/*
                         <button
                           type="button"
                           disabled={!r}
@@ -302,6 +310,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                           <Pencil className="size-3" />
                           {r?.opening ? `AL ${num(r.opening.days)} · PH ${num(r.opening.phDays ?? 0)}` : "Nhập phép tồn"}
                         </button>
+                        */}
                       </td>
                     </tr>
                   );
@@ -319,9 +328,11 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
           <b className="text-violet-700">Phép lễ PH</b> (sổ riêng): đi làm ngày lễ → cộng (hệ số) ngày, vd. ×3 = +3 · xếp PH thì trừ
         </span>
         <span>Đã xếp AL / PH lấy từ Lịch làm việc · đi làm ngày lễ = có chấm công ngày đó</span>
-        <span>Sổ phép bắt đầu từ kỳ 26/12/2026 · chưa nhập phép tồn thì tồn = 0</span>
+        <span>Sổ phép bắt đầu từ kỳ 26/12/2026 · số dư ban đầu đã chốt, không sửa được</span>
       </Legend>
+      {/* Đã khóa sửa số tồn ban đầu
       {editEmp && editRow && <OpeningDialog emp={editEmp} row={editRow} startMonth={leave.data?.startMonth ?? month} onClose={() => setEditing(null)} />}
+      */}
     </>
   );
 }

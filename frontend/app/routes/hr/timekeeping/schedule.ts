@@ -75,6 +75,8 @@ export interface TimeEmployeeInfo {
   position: string;
   leaveOpening?: { days: number; month: string; note: string } | null;
   otOpening?: { minutes: number; note: string } | null;
+  /** Tạm nghỉ dài hạn (vd. tai nạn) từ ngày since; null = đang đi làm */
+  onLeave?: { since: string; note: string } | null;
 }
 
 export interface ScheduleDay {

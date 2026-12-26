@@ -1,6 +1,9 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { ChevronRight, Pencil } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, ChevronRight, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { AwayHint } from "./away-hint";
+import { captureTable } from "./capture";
 import {
   addDays,
   anchor,
@@ -152,6 +155,19 @@ export function MonthView({
   for (let d = from; from && to && d <= to && days.length < 62; d = addDays(d, 1)) days.push(d);
   const today = todayKey();
   const nCols = days.length + (showSums ? 10 : 1);
+  const captureRef = useRef<HTMLDivElement>(null);
+  const [capturing, setCapturing] = useState(false);
+  const capture = async () => {
+    if (!captureRef.current || capturing) return;
+    setCapturing(true);
+    setPicker(null);
+    try {
+      await captureTable(captureRef.current, `bang-cong-${from}_${to}.png`);
+    } catch {
+      toast.error("Không chụp được hình, thử lại.");
+    }
+    setCapturing(false);
+  };
   const SUMS: [string, string][] = [
     ["Ca", "Số ca đủ vào/ra"],
     ["Giờ", "Tổng giờ làm"],
@@ -168,7 +184,11 @@ export function MonthView({
 
   return (
     <>
-      <div className={SCROLL}>
+      <div ref={captureRef} data-capture-root className="bg-white">
+        <p className="hidden px-4 pb-1 pt-3 text-center text-lg font-bold uppercase text-slate-900" data-only-capture>
+          Bảng công · {fmtDate(from)} – {fmtDate(to)}
+        </p>
+      <div className={SCROLL} data-capture-scroll>
         <table className={cn("w-full table-fixed border-separate border-spacing-0", showSums ? "min-w-[1484px]" : "min-w-[1010px]")}>
           <colgroup>
             <col className="w-[132px] sm:w-[200px]" />
@@ -194,6 +214,16 @@ export function MonthView({
               <th className={cn(line, "sticky left-0 top-0 z-30 bg-slate-100 px-2 text-left text-xs font-semibold text-slate-700")}>
                 <span className="flex items-center justify-between gap-1">
                   Nhân viên
+                  <span className="flex items-center gap-1" data-no-capture>
+                  <button
+                    type="button"
+                    onClick={capture}
+                    disabled={capturing}
+                    title="Chụp ảnh bảng công (tải về PNG)"
+                    className="grid size-6 place-items-center rounded-md bg-white text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50 disabled:opacity-50"
+                  >
+                    <Camera className={cn("size-3.5", capturing && "animate-pulse")} />
+                  </button>
                   <button
                     type="button"
                     onClick={toggleSums}
@@ -205,6 +235,7 @@ export function MonthView({
                   >
                     Σ Tổng
                   </button>
+                  </span>
                 </span>
               </th>
               {days.map((d) => (
@@ -240,6 +271,7 @@ export function MonthView({
                   <td colSpan={nCols} className={cn("sticky left-0 border-y px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
                     <span className={cn("mr-1.5 inline-block size-2 rounded-full", DEPT_STYLE[dept]?.dot)} />
                     {dept} · {list.length} người
+                    <AwayHint dept={dept} />
                   </td>
                 </tr>
             {list.map((e, row) => {
@@ -370,6 +402,7 @@ export function MonthView({
             ))}
           </tbody>
         </table>
+      </div>
       </div>
       <Legend>
         <span>

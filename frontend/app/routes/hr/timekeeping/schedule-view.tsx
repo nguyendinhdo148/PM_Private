@@ -6,6 +6,8 @@ import { Camera, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { updateData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
+import { AwayHint } from "./away-hint";
+import { captureTable } from "./capture";
 import { DeptPicker } from "./dept-picker";
 import { isHm, TimeInput } from "./edit-dialog";
 import {
@@ -257,33 +259,7 @@ export function ScheduleView({
     if (!el) return;
     setCapturing(true);
     try {
-      const { default: html2canvas } = await import("html2canvas-pro");
-      const table = el.querySelector("table")!;
-      const width = table.scrollWidth + 32;
-      const canvas = await html2canvas(el, {
-        backgroundColor: "#ffffff",
-        scale: 2,
-        width,
-        windowWidth: Math.max(window.innerWidth, width),
-        onclone: (doc) => {
-          const root = doc.querySelector<HTMLElement>("[data-capture-root]");
-          if (root) {
-            root.style.width = `${width}px`;
-            root.style.overflow = "visible";
-          }
-          doc.querySelectorAll<HTMLElement>("[data-capture-scroll]").forEach((n) => {
-            n.style.overflow = "visible";
-            n.style.maxHeight = "none";
-          });
-          doc.querySelectorAll<HTMLElement>("[data-no-capture]").forEach((n) => (n.style.display = "none"));
-          doc.querySelectorAll<HTMLElement>("[data-only-capture]").forEach((n) => (n.style.display = "block"));
-          doc.querySelectorAll<HTMLElement>(".sticky").forEach((n) => (n.style.position = "static"));
-        },
-      });
-      const a = document.createElement("a");
-      a.download = `lich-lam-viec-${visible[0]}_${visible[visible.length - 1]}.png`;
-      a.href = canvas.toDataURL("image/png");
-      a.click();
+      await captureTable(el, `lich-lam-viec-${visible[0]}_${visible[visible.length - 1]}.png`);
     } catch {
       toast.error("Không chụp được hình, thử lại.");
     }
@@ -385,6 +361,7 @@ export function ScheduleView({
                     <td colSpan={visible.length + 1} className={cn("sticky left-0 border-y px-2 py-1 text-xs font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
                       <span className={cn("mr-1.5 inline-block size-2 rounded-full", DEPT_STYLE[dept]?.dot)} />
                       {dept} · {list.length} người
+                    <AwayHint dept={dept} />
                     </td>
                   </tr>
                   {list.map((e, row) => {

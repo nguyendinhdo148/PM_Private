@@ -160,38 +160,42 @@ export function pairShifts(punches: Punch[], maxHours = 16) {
   const first = (g: Punch[]) => g[0];
   const last = (g: Punch[]) => g[g.length - 1];
 
+  // Mỗi ca = các nhóm chấm liên tiếp trong vòng maxHours: lấy lần đầu làm giờ vào, lần cuối làm giờ ra,
+  // các lần chấm ở giữa bỏ qua (vd. ca gãy chấm cả lúc nghỉ giữa ca, hay chấm thêm 1 lần lúc sáng).
+  // Chi phí: mỗi ca 0.2, lần chấm lẻ 1.2 → ưu tiên gộp thành ít ca nhất, không để lần chấm lẻ.
   const n = groups.length;
-  const cost = new Array<number>(n + 2).fill(0);
-  const pick = new Array<number>(n + 1).fill(1);
+  const cost = new Array<number>(n + 1).fill(0);
+  const pick = new Array<number>(n).fill(1);
   for (let i = n - 1; i >= 0; i--) {
-    cost[i] = 1 + cost[i + 1];
+    cost[i] = 1.2 + cost[i + 1];
     pick[i] = 1;
-    if (i + 1 < n) {
-      const inAt = first(groups[i]).gioCham;
-      const outAt = last(groups[i + 1]).gioCham;
-      const h = (t(last(groups[i + 1])) - t(first(groups[i]))) / 3600000;
+    const inAt = first(groups[i]).gioCham;
+    const hr = Number(inAt.slice(11, 13));
+    const nightIn = hr >= NIGHT_FROM || hr < NIGHT_TO ? 0.8 : 0;
+    for (let k = 2; i + k <= n; k++) {
+      const outAt = last(groups[i + k - 1]).gioCham;
+      const h = (t(last(groups[i + k - 1])) - t(first(groups[i]))) / 3600000;
+      if (h > maxHours) break;
       const endsNextMorning = outAt.slice(0, 10) > inAt.slice(0, 10) && Number(outAt.slice(11, 13)) >= NIGHT_TO;
-      if (h <= maxHours && !endsNextMorning) {
-        const hr = Number(inAt.slice(11, 13));
-        const nightIn = hr >= NIGHT_FROM || hr < NIGHT_TO ? 0.8 : 0;
-        const c = nightIn + 0.01 * Math.max(0, h - NORMAL_HOURS) + cost[i + 2];
-        if (c < cost[i]) {
-          cost[i] = c;
-          pick[i] = 2;
-        }
+      if (endsNextMorning) break;
+      const c = 0.2 + nightIn + 0.01 * Math.max(0, h - NORMAL_HOURS) + 0.05 * (k - 2) + cost[i + k];
+      if (c < cost[i]) {
+        cost[i] = c;
+        pick[i] = k;
       }
     }
   }
 
   const shifts: { in: Punch; out: Punch | null; extra: Punch[] }[] = [];
   for (let i = 0; i < n; ) {
-    const gIn = groups[i];
-    if (pick[i] === 2) {
-      const gOut = groups[i + 1];
-      shifts.push({ in: first(gIn), out: last(gOut), extra: [...gIn.slice(1), ...gOut.slice(0, -1)] });
-      i += 2;
+    const k = pick[i];
+    if (k >= 2) {
+      const gs = groups.slice(i, i + k);
+      const all = gs.flat();
+      shifts.push({ in: all[0], out: all[all.length - 1], extra: all.slice(1, -1) });
+      i += k;
     } else {
-      shifts.push({ in: first(gIn), out: null, extra: gIn.slice(1) });
+      shifts.push({ in: first(groups[i]), out: null, extra: groups[i].slice(1) });
       i += 1;
     }
   }

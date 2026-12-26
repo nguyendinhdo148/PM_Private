@@ -1,15 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, Check } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRightLeft, BedDouble, Briefcase, Check } from "lucide-react";
 import { toast } from "sonner";
-import { patchData } from "@/lib/fetch-util";
+import { fetchData, patchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
-import { DEPARTMENTS, DEPT_STYLE, NO_DEPT } from "./schedule";
+import { DEPARTMENTS, DEPT_STYLE, NO_DEPT, type TimeEmployeeInfo } from "./schedule";
+import { fmtDate, todayKey } from "./shifts";
 
-/** Icon nhỏ cạnh tên nhân viên: bấm để chuyển phòng ban */
+/** Icon nhỏ cạnh tên nhân viên: bấm để chuyển phòng ban, hoặc đặt tạm nghỉ dài hạn / đi làm lại */
 export function DeptPicker({ ma, name, dept }: { ma: number; name: string; dept: string }) {
   const queryClient = useQueryClient();
+  // Dùng chung cache danh sách nhân viên (không gọi API thêm)
+  const { data: employees } = useQuery({ queryKey: ["timekeeping-employees"], queryFn: () => fetchData<TimeEmployeeInfo[]>("/timekeeping/employees") });
+  const away = employees?.find((e) => e.maChamCong === ma)?.onLeave ?? null;
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -52,8 +56,33 @@ export function DeptPicker({ ma, name, dept }: { ma: number; name: string; dept:
     }
   };
 
+  const setAway = async (on: boolean) => {
+    setOpen(false);
+    let note = "";
+    if (on) {
+      const r = window.prompt(`Đặt ${name} tạm nghỉ dài hạn từ hôm nay.\nLý do (vd. tai nạn, nghỉ dưỡng):`, "");
+      if (r === null) return;
+      note = r.trim();
+    }
+    try {
+      await patchData(`/timekeeping/employees/${ma}`, { onLeave: on ? { since: todayKey(), note } : null });
+      await queryClient.invalidateQueries({ queryKey: ["timekeeping-employees"] });
+      toast.success(on ? `${name} đang tạm nghỉ, đã ẩn khỏi lịch` : `${name} đã đi làm lại`);
+    } catch {
+      toast.error("Không lưu được, thử lại.");
+    }
+  };
+
   return (
     <>
+      {away && (
+        <span
+          className="shrink-0 rounded bg-slate-200 px-1 text-[10px] font-bold uppercase leading-4 text-slate-600"
+          title={`Tạm nghỉ từ ${fmtDate(away.since)}${away.note ? ` · ${away.note}` : ""}`}
+        >
+          Tạm nghỉ
+        </span>
+      )}
       <button
         ref={btnRef}
         type="button"
@@ -62,7 +91,7 @@ export function DeptPicker({ ma, name, dept }: { ma: number; name: string; dept:
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        title={`Chuyển phòng ban (đang: ${dept})`}
+        title={`Chuyển phòng ban (đang: ${dept}) · tạm nghỉ / đi làm lại`}
         aria-label="Chuyển phòng ban"
         className={cn(
           "grid size-5 shrink-0 place-items-center rounded text-slate-400 transition hover:bg-blue-100 hover:text-blue-700",
@@ -88,6 +117,17 @@ export function DeptPicker({ ma, name, dept }: { ma: number; name: string; dept:
                 Bỏ phòng ban
               </button>
             )}
+            <div className="mt-1 border-t border-slate-100 pt-1">
+              {away ? (
+                <button type="button" onClick={() => setAway(false)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-medium text-emerald-700 hover:bg-emerald-50">
+                  <Briefcase className="size-4" /> Đi làm lại
+                </button>
+              ) : (
+                <button type="button" onClick={() => setAway(true)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-slate-700 hover:bg-slate-100">
+                  <BedDouble className="size-4" /> Tạm nghỉ dài hạn
+                </button>
+              )}
+            </div>
           </div>,
           document.body,
         )}
