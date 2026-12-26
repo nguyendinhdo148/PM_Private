@@ -34,13 +34,9 @@ import {
   type ScheduleDay,
   type TimeEmployeeInfo,
 } from "./schedule";
-import { dow, fmtDate, todayKey, type Shift } from "./shifts";
+import { dow, fmtDate, todayKey } from "./shifts";
 
 const errMsg = (e: unknown) => (axios.isAxiosError(e) && e.response?.data?.message) || "Lưu không được, thử lại.";
-/** Vào trễ quá số phút này thì tô đỏ */
-const LATE_MIN = 5;
-const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
-
 /** Màu nhãn ca trên bảng lịch */
 export const SHIFT_CLS: Record<string, string> = {
   THANG: "bg-sky-100 text-sky-800",
@@ -223,13 +219,11 @@ export function ScheduleView({
   employees,
   days,
   overrides,
-  shifts,
   periodLabel,
 }: {
   employees: TimeEmployeeInfo[];
   days: string[];
   overrides: Map<string, ScheduleDay>;
-  shifts: Shift[];
   periodLabel: string;
 }) {
   const [week, setWeek] = useState<"all" | "custom" | number>("all");
@@ -271,18 +265,6 @@ export function ScheduleView({
     setWeek("custom");
   };
   const rangeLabel = visible.length ? `${fmtDate(visible[0])} – ${fmtDate(visible[visible.length - 1])}` : "";
-
-  // Giờ vào thực tế đầu tiên của mỗi ngày
-  const actual = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const s of shifts) {
-      if (!s.in) continue;
-      const k = `${s.ma}:${s.day}`;
-      const hm = s.in.gioCham.slice(11, 16);
-      if (!m.has(k) || hm < m.get(k)!) m.set(k, hm);
-    }
-    return m;
-  }, [shifts]);
 
   const groups = useMemo(() => {
     const by = new Map<string, TimeEmployeeInfo[]>();
@@ -356,7 +338,7 @@ export function ScheduleView({
           <Camera className="size-4" /> {capturing ? "Đang chụp..." : "Chụp ảnh lịch"}
         </button>
         {unscheduled > 0 && <span className="text-xs text-amber-700">{unscheduled} ô chưa xếp lịch</span>}
-        <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Bấm vào ô để chọn ca / OFF · kéo ⠿ cạnh tên để đổi vị trí · số nhỏ là giờ vào thực tế</span>
+        <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Bấm vào ô để chọn ca / OFF · kéo ⠿ cạnh tên để đổi vị trí</span>
       </div>
 
       <div ref={captureRef} data-capture-root className="bg-white">
@@ -430,9 +412,6 @@ export function ScheduleView({
                         {visible.map((d) => {
                           const plan = scheduledPlan(e.maChamCong, d, overrides);
                           const r = plan?.status === "WORK" ? shiftRange(plan.shiftTime) : null;
-                          const act = actual.get(`${e.maChamCong}:${d}`);
-                          const late = r && act && toMin(act) - toMin(r.start) > LATE_MIN;
-                          const workedOnOff = plan && plan.status !== "WORK" && !plan.half && act;
                           return (
                             <td
                               key={d}
@@ -440,7 +419,6 @@ export function ScheduleView({
                               title={[
                                 plan ? (r ? `${r.label} ${r.detail}` : statusLabel(plan)) : "Chưa xếp lịch",
                                 plan?.note,
-                                act ? `Vào thực tế ${act}${late ? " (trễ)" : ""}` : "",
                               ]
                                 .filter(Boolean)
                                 .join("\n")}
@@ -452,22 +430,16 @@ export function ScheduleView({
                                 picker?.ma === e.maChamCong && picker.date === d && "shadow-[inset_0_0_0_2px_#2563eb]",
                               )}
                             >
-                              {/* Nghỉ ½ ngày: nhãn nằm ở nửa nghỉ, giờ vào nằm ở nửa đi làm */}
+                              {/* Nghỉ ½ ngày: nhãn nằm ở nửa nghỉ, nửa đi làm để trống */}
                               {plan?.halfOff && (
-                                <div className={cn("flex min-h-9 justify-between px-0.5", plan.halfOff === "END" ? "flex-col" : "flex-col-reverse")}>
-                                  <div className={cn("text-[10px] text-slate-500", plan.halfOff === "END" ? "text-left" : "text-right")}>{act}</div>
-                                  <div data-plan className={plan.halfOff === "END" ? "text-right" : "text-left"}>
-                                    <PlanLabel plan={plan} />
-                                  </div>
+                                <div data-plan className={cn("flex min-h-9 px-0.5", plan.halfOff === "END" ? "items-end justify-end" : "items-start justify-start")}>
+                                  <PlanLabel plan={plan} />
                                 </div>
                               )}
                               {plan && !plan.halfOff && (
                                 <div data-plan>
                                   <PlanLabel plan={plan} />
                                 </div>
-                              )}
-                              {act && !plan?.halfOff && (
-                                <div className={cn("text-[10px]", late ? "font-bold text-rose-600" : workedOnOff ? "font-bold text-amber-600" : "text-slate-400")}>{act}</div>
                               )}
                             </td>
                           );
@@ -495,9 +467,6 @@ export function ScheduleView({
         ))}
         <span>
           <b>Ô gạch chéo</b> nghỉ ½ ngày, không tính OT: nhãn ở dưới = nghỉ cuối giờ, ở trên = nghỉ đầu giờ
-        </span>
-        <span>
-          Số nhỏ: giờ vào thực tế · <b className="text-rose-600">đỏ</b> trễ hơn {LATE_MIN} phút · <b className="text-amber-600">vàng</b> đi làm ngày nghỉ
         </span>
       </div>
 

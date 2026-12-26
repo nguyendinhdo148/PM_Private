@@ -482,7 +482,7 @@ export default function TimekeepingPage() {
         ) : view === "month" ? (
           <MonthView emp={monthEmp} from={from} to={to} onEdit={openEdit} deptOfMa={deptOfMa} overrides={overrides} empByMa={empByMa} holidays={holidays} ledger={ledger} />
         ) : view === "schedule" ? (
-          <ScheduleView employees={scheduleEmployees} days={days} overrides={overrides} shifts={shifts} periodLabel={`${periodName}: ${fmtDate(from)} – ${fmtDate(to)}`} />
+          <ScheduleView employees={scheduleEmployees} days={days} overrides={overrides} periodLabel={`${periodName}: ${fmtDate(from)} – ${fmtDate(to)}`} />
         ) : view === "leave" ? (
           <LeaveView month={baseMonth} startDay={sd} employees={scheduleEmployees} />
         ) : view === "ot" ? (
