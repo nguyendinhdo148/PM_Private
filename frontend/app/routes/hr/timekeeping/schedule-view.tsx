@@ -9,10 +9,13 @@ import { cn } from "@/lib/utils";
 import { AwayHint } from "./away-hint";
 import { captureTable } from "./capture";
 import { DeptPicker } from "./dept-picker";
+import { RowDragHandle } from "./row-drag";
 import { isHm, TimeInput } from "./edit-dialog";
 import {
   DEPT_ORDER,
   DEPT_STYLE,
+  GRID_VARS,
+  gridMinWidth,
   HALF_OFF,
   HALF_OFFS,
   HALF_SLASH,
@@ -51,8 +54,9 @@ export function PlanLabel({ plan }: { plan: Plan | null }) {
   if (plan.status === "WORK") {
     const r = shiftRange(plan.shiftTime);
     return (
-      <span className={cn("rounded px-1 font-sans text-[11px] font-bold", SHIFT_CLS[plan.shiftTime ?? ""] ?? "bg-blue-100 text-blue-800")}>
-        {r?.short ?? "X"}
+      <span className={cn("inline-block whitespace-nowrap rounded px-1 font-sans text-[11px] font-bold leading-tight", SHIFT_CLS[plan.shiftTime ?? ""] ?? "bg-blue-100 text-blue-800")}>
+        {/* Ca riêng "9:00-18:00": xuống dòng sau dấu "-" để vừa ô hẹp */}
+        {r?.label === "Ca riêng" ? r.short.split("-").map((x, i) => <span key={i} className="block whitespace-nowrap">{i ? x : `${x}-`}</span>) : (r?.short ?? "X")}
       </span>
     );
   }
@@ -110,7 +114,7 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
   const current = plan?.status === "WORK" ? plan.shiftTime : null;
   const customOk = isHm(start) && isHm(end) && start !== end;
   return createPortal(
-    <div ref={ref} style={pos} className="fixed z-[60] w-72 rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-xl">
+    <div ref={ref} style={pos} className="fixed z-[60] max-h-[calc(100dvh-24px)] w-72 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-xl">
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold leading-tight text-slate-900">{emp.tenNhanVien}</p>
@@ -352,7 +356,7 @@ export function ScheduleView({
           <Camera className="size-4" /> {capturing ? "Đang chụp..." : "Chụp ảnh lịch"}
         </button>
         {unscheduled > 0 && <span className="text-xs text-amber-700">{unscheduled} ô chưa xếp lịch</span>}
-        <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Bấm vào ô để chọn ca / OFF · số nhỏ là giờ vào thực tế</span>
+        <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Bấm vào ô để chọn ca / OFF · kéo ⠿ cạnh tên để đổi vị trí · số nhỏ là giờ vào thực tế</span>
       </div>
 
       <div ref={captureRef} data-capture-root className="bg-white">
@@ -360,9 +364,16 @@ export function ScheduleView({
           Lịch làm việc · {week === "all" ? periodLabel : typeof week === "number" ? `Tuần ${week + 1}: ${rangeLabel}` : rangeLabel}
         </p>
         <div data-capture-scroll className="max-h-[70dvh] min-h-[320px] overflow-auto overscroll-contain lg:max-h-[calc(100dvh-225px)]">
-          <table className={cn("w-full table-fixed border-separate border-spacing-0", visible.length > 10 ? "min-w-[1300px]" : "min-w-[700px]")}>
+          <table
+            style={visible.length > 10 ? gridMinWidth(visible.length) : { minWidth: Math.min(700, 160 + visible.length * 60) }}
+            className={cn(
+              "w-full table-fixed border-separate border-spacing-0",
+              GRID_VARS,
+              visible.length > 10 && "[&_[data-plan]>span]:px-0.5 [&_[data-plan]>span]:text-[9.5px] min-[1600px]:[&_[data-plan]>span]:text-[10px]",
+            )}
+          >
             <colgroup>
-              <col className="w-[132px] sm:w-[200px]" />
+              <col className="w-[var(--name-w)]" />
               {visible.map((d) => (
                 <col key={d} />
               ))}
@@ -405,9 +416,10 @@ export function ScheduleView({
                   {list.map((e, row) => {
                     const zebra = row % 2 ? "bg-slate-50" : "bg-white";
                     return (
-                      <tr key={e.maChamCong} className="group">
+                      <tr key={e.maChamCong} data-emp-row={e.maChamCong} data-emp-dept={dept} className="group">
                         <td className={cn(line, "sticky left-0 z-10 px-2 py-0.5 group-hover:bg-blue-50", zebra)}>
                           <div className="flex items-center gap-1">
+                            <RowDragHandle ma={e.maChamCong} name={e.tenNhanVien} dept={dept} />
                             <p className="text-[12.5px] font-semibold leading-tight text-slate-900 [overflow-wrap:anywhere]" title={e.tenNhanVien}>
                               {e.tenNhanVien}
                             </p>
@@ -444,12 +456,16 @@ export function ScheduleView({
                               {plan?.halfOff && (
                                 <div className={cn("flex min-h-9 justify-between px-0.5", plan.halfOff === "END" ? "flex-col" : "flex-col-reverse")}>
                                   <div className={cn("text-[10px] text-slate-500", plan.halfOff === "END" ? "text-left" : "text-right")}>{act}</div>
-                                  <div className={plan.halfOff === "END" ? "text-right" : "text-left"}>
+                                  <div data-plan className={plan.halfOff === "END" ? "text-right" : "text-left"}>
                                     <PlanLabel plan={plan} />
                                   </div>
                                 </div>
                               )}
-                              {!plan?.halfOff && <PlanLabel plan={plan} />}
+                              {plan && !plan.halfOff && (
+                                <div data-plan>
+                                  <PlanLabel plan={plan} />
+                                </div>
+                              )}
                               {act && !plan?.halfOff && (
                                 <div className={cn("text-[10px]", late ? "font-bold text-rose-600" : workedOnOff ? "font-bold text-amber-600" : "text-slate-400")}>{act}</div>
                               )}

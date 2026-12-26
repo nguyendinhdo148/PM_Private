@@ -98,8 +98,8 @@ export const OnlineUsers = () => {
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
             )}
-            <span className="hidden sm:inline">{onlineCount} đang hoạt động</span>
-            <span className="sm:hidden">{onlineCount}</span>
+            <span className="hidden xl:inline">{onlineCount} đang hoạt động</span>
+            <span className="xl:hidden">{onlineCount}</span>
           </span>
         </button>
       </DropdownMenuTrigger>

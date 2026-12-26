@@ -11,6 +11,7 @@ import { fmtDate } from "./shifts";
 import { DEPT_ORDER, DEPT_STYLE, deptOf, type TimeEmployeeInfo } from "./schedule";
 import { Legend, Who } from "./views";
 import { DeptPicker } from "./dept-picker";
+import { RowDragHandle } from "./row-drag";
 
 export interface Holiday {
   date: string;
@@ -259,9 +260,10 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                 {list.map((e) => {
                   const r = rowOf.get(e.maChamCong);
                   return (
-                    <tr key={e.maChamCong} className="hover:bg-blue-50/60">
+                    <tr key={e.maChamCong} data-emp-row={e.maChamCong} data-emp-dept={dept} className="hover:bg-blue-50/60">
                       <td className="border-b border-slate-100 px-2 py-1">
                         <span className="flex items-center gap-1">
+                          <RowDragHandle ma={e.maChamCong} name={e.tenNhanVien} dept={dept} />
                           <Who ma={e.maChamCong} ten={e.tenNhanVien} />
                           <DeptPicker ma={e.maChamCong} name={e.tenNhanVien} dept={e.department} />
                         </span>
@@ -292,7 +294,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                         </>
                       )}
                       <td className={cn(TD, "border-l-2 border-l-slate-200 font-sans")}>
-                        {/* Đã khóa: số tồn ban đầu đã nhập đủ, không cho sửa trên giao diện (mở lại: bỏ comment nút Nhập phép tồn + OpeningDialog) */}
+                        {/* Đã khóa: số tồn ban đầu đã nhập đủ, không cho sửa trên giao diện (mở lại: bỏ comment nút Nhập phép tồn + OpeningDialog, và leaveOpening ở backend) */}
                         <span className="text-xs text-slate-600" title={r?.opening?.note || undefined}>
                           {r?.opening ? `AL ${num(r.opening.days)} · PH ${num(r.opening.phDays ?? 0)}` : "–"}
                         </span>

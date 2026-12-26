@@ -82,8 +82,8 @@ export function useOtCarry({
     for (let m = start; m < month && out.length < 240; m = shiftMonth(m, 1)) out.push(m);
     return out;
   }, [month, start]);
-  // Phòng ban ảnh hưởng ca tự nhận (Văn phòng → HC) nên đưa vào key
-  const deptKey = useMemo(() => employees.map((e) => `${e.maChamCong}${deptOfMa(e.maChamCong)}`).join(","), [employees, deptOfMa]);
+  // Phòng ban ảnh hưởng ca tự nhận (Văn phòng → HC) nên đưa vào key; sort để đổi vị trí nhân viên không phải tính lại
+  const deptKey = useMemo(() => employees.map((e) => `${e.maChamCong}${deptOfMa(e.maChamCong)}`).sort().join(","), [employees, deptOfMa]);
   const results = useQueries({
     queries: months.map((m) => ({
       queryKey: ["timekeeping-carry", m, startDay, otAt, maxH, deptKey, todayKey()],

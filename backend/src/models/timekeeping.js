@@ -29,6 +29,8 @@ const timeEmployeeSchema = new mongoose.Schema(
     // Nhập trên hệ thống (đồng bộ máy chấm công không ghi đè các trường này)
     department: { type: String, enum: ["", "Văn phòng", "Bar", "FOH", "BOH"], default: "" },
     position: { type: String, trim: true, default: "" },
+    // Thứ tự xếp tay trong phòng ban (0 = đầu). null = chưa xếp, nằm cuối theo mã chấm công
+    sortOrder: { type: Number, default: null },
     // Số phép tồn khi bắt đầu dùng hệ thống (tổ chức đã có phép dồn từ trước):
     // days = số phép còn lại vào ĐẦU kỳ công tháng `month` (YYYY-MM), trước khi cộng phép của kỳ đó
     // Tạm nghỉ dài hạn (vd. tai nạn): ẩn khỏi lịch / bảng công, không tính vắng. null = đang đi làm

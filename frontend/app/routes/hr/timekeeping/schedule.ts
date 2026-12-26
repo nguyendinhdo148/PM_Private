@@ -74,6 +74,13 @@ export const STATUS: Record<PlanStatus, { label: string; short: string; cls: str
   HOLIDAY: { label: "Nghỉ lễ", short: "PH", cls: "bg-violet-100 text-violet-700" },
 };
 
+/**
+ * Độ rộng cột của bảng nhiều ngày: đủ chỗ cho "22:10" và nhãn ca, không để chữ đè sang ô bên cạnh.
+ * Font số trên Mac (Menlo) rộng hơn Windows (Consolas) nên chừa theo Mac. Thiếu chỗ thì bảng cuộn ngang.
+ */
+export const GRID_VARS = "[--name-w:132px] sm:[--name-w:160px] min-[1600px]:[--name-w:200px] [--day-w:32px] min-[1600px]:[--day-w:36px]";
+export const gridMinWidth = (days: number, extra = 0) => ({ minWidth: `calc(var(--name-w) + ${days} * var(--day-w) + ${extra}px)` });
+
 /** Các loại nghỉ, theo thứ tự nút chọn */
 export const LEAVE_STATUSES = ["OFF", "P", "ABSENT", "HOLIDAY"] as const;
 /** Nghỉ nửa nào của ngày: START = nghỉ đầu giờ (OFF ghi góc trên), END = nghỉ cuối giờ (OFF ghi góc dưới) */
@@ -95,6 +102,8 @@ export interface TimeEmployeeInfo {
   tenNhanVien: string;
   department: "" | Department;
   position: string;
+  /** Thứ tự xếp tay trong phòng ban; null = chưa xếp, nằm cuối */
+  sortOrder?: number | null;
   leaveOpening?: { days: number; month: string; note: string } | null;
   otOpening?: { minutes: number; note: string } | null;
   /** Tạm nghỉ dài hạn (vd. tai nạn) từ ngày since; null = đang đi làm */
@@ -142,6 +151,10 @@ export function planForOt(ma: number, date: string, overrides: Map<string, Sched
   if (p) return p;
   return inHm ? { status: "WORK", shiftTime: autoShift(inHm, dept), auto: true } : null;
 }
+
+/** Thứ tự xếp tay, chưa xếp thì theo mã chấm công (giống backend) */
+export const sortEmployees = (list: TimeEmployeeInfo[]) =>
+  [...list].sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) || a.maChamCong - b.maChamCong);
 
 /** Thứ tự nhóm phòng ban */
 export const DEPT_ORDER = [...DEPARTMENTS, NO_DEPT];

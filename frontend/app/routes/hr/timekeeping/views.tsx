@@ -20,10 +20,11 @@ import {
   todayKey,
   type Shift,
 } from "./shifts";
-import { DEPT_ORDER, DEPT_STYLE, HALF_SLASH, scheduledPlan, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
+import { DEPT_ORDER, DEPT_STYLE, GRID_VARS, gridMinWidth, HALF_SLASH, scheduledPlan, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
 import { CellPicker, PlanLabel } from "./schedule-view";
 import { ledgerRow, type OtLedger } from "./ot-carry";
 import { DeptPicker } from "./dept-picker";
+import { RowDragHandle } from "./row-drag";
 
 const TH = "whitespace-nowrap px-3 py-2 text-left text-xs font-semibold text-slate-700";
 const TD = "whitespace-nowrap px-3 py-1.5 text-[13px] text-slate-800";
@@ -189,9 +190,9 @@ export function MonthView({
           Bảng công · {fmtDate(from)} – {fmtDate(to)}
         </p>
       <div className={SCROLL} data-capture-scroll>
-        <table className={cn("w-full table-fixed border-separate border-spacing-0", showSums ? "min-w-[1484px]" : "min-w-[1010px]")}>
+        <table style={gridMinWidth(days.length, showSums ? 474 : 0)} className={cn("w-full table-fixed border-separate border-spacing-0", GRID_VARS)}>
           <colgroup>
-            <col className="w-[132px] sm:w-[200px]" />
+            <col className="w-[var(--name-w)]" />
             {days.map((d) => (
               <col key={d} />
             ))}
@@ -281,9 +282,10 @@ export function MonthView({
               const clear = e.plus - e.minus;
               const zebra = row % 2 ? "bg-slate-50" : "bg-white";
               return (
-                <tr key={e.ma} className="group">
+                <tr key={e.ma} data-emp-row={e.ma} data-emp-dept={dept} className="group">
                   <td className={cn(line, "sticky left-0 z-10 px-2 py-0.5 group-hover:bg-blue-50", zebra)} title={`${e.ten} · Mã ${e.ma}`}>
                     <div className="flex items-center gap-1">
+                      <RowDragHandle ma={e.ma} name={e.ten} dept={dept} />
                       <p className="text-[12.5px] font-semibold leading-tight text-slate-900 [overflow-wrap:anywhere]">{e.ten || "(chưa có tên)"}</p>
                       <DeptPicker ma={e.ma} name={e.ten} dept={deptOfMa(e.ma)} />
                     </div>
@@ -320,7 +322,7 @@ export function MonthView({
                       {plan?.halfOff !== "END" && label}
                       {absentOn.has(d) && (
                         <div
-                          className="mx-auto mt-0.5 w-fit rounded bg-rose-600 px-1 font-mono text-[10px] font-bold leading-[14px] text-white"
+                          className="mx-auto mt-0.5 w-fit rounded bg-rose-600 px-px font-mono text-[9px] min-[1600px]:text-[10px] font-bold leading-[14px] text-white"
                           title={`Có lịch ${absentOn.get(d)!.label} mà không chấm công → −OT ${fmtMin(absentOn.get(d)!.minutes)}`}
                         >
                           −{fmtMin(absentOn.get(d)!.minutes)}
@@ -335,7 +337,7 @@ export function MonthView({
                           (s.missing ? `\n${guessNote(s)}` : "") +
                           (editNote(s) ? `\n${editNote(s)}` : "") +
                           "\n(Bấm để sửa)";
-                        const missTag = <div className="font-sans text-[10px] font-bold text-amber-800">thiếu</div>;
+                        const missTag = <div className="font-sans text-[9.5px] font-bold text-amber-800 min-[1600px]:text-[10px]">thiếu</div>;
                         const edited = Boolean(s.in?.manual || s.out?.manual || s.adj.length);
                         return (
                           <div
@@ -349,7 +351,7 @@ export function MonthView({
                             }}
                             onKeyDown={(ev) => ev.key === "Enter" && onEdit(s)}
                             className={cn(
-                              "relative cursor-pointer rounded py-0.5 font-mono text-[11px] font-semibold leading-[1.15] tracking-tight tabular-nums transition hover:ring-2 hover:ring-blue-400",
+                              "relative cursor-pointer rounded py-0.5 font-mono text-[10px] font-semibold leading-[1.15] min-[1600px]:text-[11px] tracking-tight tabular-nums transition hover:ring-2 hover:ring-blue-400",
                               edited
                                 ? "z-[1] -translate-y-px bg-blue-50 ring-2 ring-blue-500 shadow-md shadow-blue-300/60"
                                 : s.missing
@@ -431,7 +433,7 @@ export function MonthView({
         <span>
           Nhãn trên cùng = ca đã xếp (<b>Thẳng</b> / <b>Gãy</b> / <b>HC</b> / <b>Chiều</b> / OFF / AL / PH / UP) · <b>ô gạch chéo</b> = nghỉ ½ ngày, không tính OT (nhãn dưới: nghỉ cuối giờ, nhãn trên: nghỉ đầu giờ)
         </span>
-        <span className="text-slate-400">Bấm giờ để sửa giờ / OT · bấm chỗ trống hoặc nhãn ca để xếp ca</span>
+        <span className="text-slate-400">Bấm giờ để sửa giờ / OT · bấm chỗ trống hoặc nhãn ca để xếp ca · kéo ⠿ cạnh tên để đổi vị trí</span>
       </Legend>
       {picker && empByMa.get(picker.ma) && (
         <CellPicker

@@ -276,6 +276,9 @@ export const deleteAdjustment = async (req, res) => {
 export const getEmployees = async (req, res) => {
   try {
     const list = await TimeEmployee.find().sort({ _id: 1 }).lean();
+    // Người chưa xếp tay nằm cuối (sort giữ nguyên thứ tự mã khi bằng nhau)
+    const rank = (e) => e.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    list.sort((a, b) => rank(a) - rank(b));
     res.json(
       list.map((e) => ({
         maChamCong: e._id,
@@ -283,6 +286,7 @@ export const getEmployees = async (req, res) => {
         tenNhanVien: e.tenNhanVien,
         department: e.department || "",
         position: e.position || "",
+        sortOrder: e.sortOrder ?? null,
         onLeave: e.onLeave?.since ? { since: e.onLeave.since, note: e.onLeave.note || "" } : null,
         otOpening: typeof e.otOpening?.minutes === "number" ? { minutes: e.otOpening.minutes, note: e.otOpening.note || "" } : null,
         leaveOpening: e.leaveOpening?.month
@@ -295,10 +299,21 @@ export const getEmployees = async (req, res) => {
   }
 };
 
+export const setEmployeeOrder = async (req, res) => {
+  try {
+    await TimeEmployee.bulkWrite(req.body.ids.map((_id, i) => ({ updateOne: { filter: { _id }, update: { $set: { sortOrder: i } } } })));
+    res.json({ ok: true });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
 export const updateEmployee = async (req, res) => {
   try {
     const set = {};
     for (const k of ["department", "position", "onLeave"] /* leaveOpening: đã khóa */) if (req.body[k] !== undefined) set[k] = req.body[k];
+    // Sang phòng khác: xếp cuối phòng mới, không giữ vị trí của phòng cũ
+    if (set.department !== undefined) set.sortOrder = null;
     const e = await TimeEmployee.findByIdAndUpdate(Number(req.params.ma), { $set: set }, { new: true, runValidators: true }).lean();
     if (!e) return res.status(404).json({ message: "Không tìm thấy nhân viên" });
     res.json({ ok: true });

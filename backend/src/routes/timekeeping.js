@@ -8,6 +8,7 @@ import {
   deleteHoliday,
   getHolidays,
   getLeave,
+  setEmployeeOrder,
   setHoliday,
   getAdjustments,
   getEmployees,
@@ -34,6 +35,12 @@ const HM = "([01]\\d|2[0-3]):[0-5]\\d";
 // Ca: mã ca có sẵn (THANG 14:00-22:00, GAY 10:00-14:00 + 18:00-22:00, HC hành chính, CHIEU 15:30-24:00 cho T7 / CN) hoặc khoảng giờ "HH:mm-HH:mm"
 const shiftCode = z.string().regex(new RegExp(`^(THANG|GAY|HC|CHIEU|${HM}-${HM})$`), "Ca không hợp lệ");
 router.get("/employees", getEmployees);
+// Thứ tự xếp tay của 1 phòng ban: ids = mã chấm công từ trên xuống
+router.put(
+  "/employees/order",
+  validateRequest({ body: z.object({ ids: z.array(z.number().int()).min(1).max(2000).refine((a) => new Set(a).size === a.length, "Trùng nhân viên") }) }),
+  setEmployeeOrder,
+);
 router.patch(
   "/employees/:ma",
   validateRequest({

@@ -218,8 +218,11 @@ export default function TimekeepingPage() {
     const blank: EmployeeSummary[] = scheduleEmployees
       .filter((e) => !have.has(e.maChamCong))
       .map((e) => blankSummary(e.maChamCong, e.tenNhanVien));
-    return [...emp, ...blank].sort((a, b) => a.ma - b.ma);
-  }, [emp, scheduleEmployees]);
+    // Theo phòng ban, rồi thứ tự xếp tay (employees đã xếp sẵn)
+    const rank = new Map(employees.map((e, i) => [e.maChamCong, DEPT_ORDER.indexOf(deptOf(e) as (typeof DEPT_ORDER)[number]) * 100000 + i]));
+    const rankOf = (ma: number) => rank.get(ma) ?? Number.MAX_SAFE_INTEGER;
+    return [...emp, ...blank].sort((a, b) => rankOf(a.ma) - rankOf(b.ma) || a.ma - b.ma);
+  }, [emp, scheduleEmployees, employees]);
   // Tồn OT cuối kỳ: tính cho mọi nhân viên, kể cả kỳ mới chưa có lần chấm (tồn chuyển sang từ kỳ trước)
   const carryEnd = ledger ? monthEmp.reduce((a, e) => a + (ledgerRow(ledger, e.ma, e.plus - e.minus)?.end ?? 0), 0) : null;
   const totals = emp.reduce(

@@ -157,6 +157,8 @@
 .sx-search-option small { font-size: 10px; color: var(--soft-muted); }
 .sx-search-option:hover, .sx-search-option[aria-selected="true"] { background: var(--soft-recessed-bg); box-shadow: var(--soft-inset-shadow); }
 .sx-search-empty { margin: 14px; font-size: 13px; color: var(--soft-muted); }
+/* Màn hẹp: ô tìm kiếm không đủ chỗ, ẩn đi để khỏi đè lên cụm tài khoản (chuyển trang bằng menu) */
+@media (max-width: 860px) { .sx-search { display: none; } }
 @media (max-width: 1100px) { .sx-search { --w: 150px; } .sx-search.is-open { --w: 300px; } .sx-search kbd { display: none; } }
 
 /* Account */
