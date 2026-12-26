@@ -76,8 +76,8 @@ export default function TimekeepingPage() {
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
   const [onlyWarn, setOnlyWarn] = useState(false);
-  /** Lọc phòng ban: "" = tất cả */
-  const [dept, setDept] = useState("");
+  /** Lọc phòng ban, chọn được nhiều phòng; rỗng = tất cả */
+  const [pickedDepts, setPickedDepts] = useState<string[]>([]);
   const [showAway, setShowAway] = useState(false);
   // Số liệu tổng mặc định hiện; bấm "Số liệu" để ẩn / hiện (nhớ lựa chọn)
   const [showTop, setShowTop] = useState(true);
@@ -158,19 +158,28 @@ export default function TimekeepingPage() {
         : [],
     [punches, from, to, maxH, otAt, adjusts, overrides, deptOfMa],
   );
-  const shifts = useMemo(() => (dept ? allShifts.filter((s) => deptOfMa(s.ma) === dept) : allShifts), [allShifts, dept, deptOfMa]);
   const deptCount = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of employees) m.set(deptOf(e), (m.get(deptOf(e)) ?? 0) + 1);
     return m;
   }, [employees]);
+  const deptOptions = useMemo(() => DEPT_ORDER.filter((d) => d !== NO_DEPT || deptCount.has(NO_DEPT)) as string[], [deptCount]);
+  // Bỏ phòng không còn hiện nút (vd. "Chưa phân phòng" khi đã phân hết) để không lọc ngầm
+  const depts = useMemo(() => new Set(pickedDepts.filter((d) => deptOptions.includes(d))), [pickedDepts, deptOptions]);
+  const inDepts = useCallback((d: string) => depts.size === 0 || depts.has(d), [depts]);
+  const toggleDept = (d: string) => {
+    const next = deptOptions.filter((x) => (x === d ? !depts.has(x) : depts.has(x)));
+    // Chọn đủ mọi phòng = Tất cả
+    setPickedDepts(next.length === deptOptions.length ? [] : next);
+  };
+  const shifts = useMemo(() => allShifts.filter((s) => inDepts(deptOfMa(s.ma))), [allShifts, inDepts, deptOfMa]);
   // Lịch làm việc: mọi nhân viên (kể cả chưa có lần chấm), lọc theo phòng ban + ô tìm kiếm
   const filteredEmployees = useMemo(() => {
     const k = fold(q.trim());
     return employees.filter(
-      (e) => (!dept || deptOf(e) === dept) && (!k || fold(e.tenNhanVien).includes(k) || String(e.maChamCong).includes(k)),
+      (e) => inDepts(deptOf(e)) && (!k || fold(e.tenNhanVien).includes(k) || String(e.maChamCong).includes(k)),
     );
-  }, [employees, dept, q]);
+  }, [employees, inDepts, q]);
   // Người tạm nghỉ dài hạn: ẩn khỏi lịch / bảng công (trừ khi bấm xem "Tạm nghỉ")
   const awayCount = useMemo(() => employees.filter((e) => e.onLeave).length, [employees]);
   const away = useMemo(() => {
@@ -231,8 +240,8 @@ export default function TimekeepingPage() {
   );
   const clear = totals.plus - totals.minus;
   const logPunches = useMemo(
-    () => punches.filter((p) => p.gioCham.slice(0, 10) >= from && p.gioCham.slice(0, 10) <= to && (!dept || deptOfMa(p.maChamCong) === dept)),
-    [punches, from, to, dept, deptOfMa],
+    () => punches.filter((p) => p.gioCham.slice(0, 10) >= from && p.gioCham.slice(0, 10) <= to && inDepts(deptOfMa(p.maChamCong))),
+    [punches, from, to, inDepts, deptOfMa],
   );
 
   const period = month ? periodOf(month, sd) : null;
@@ -403,22 +412,27 @@ export default function TimekeepingPage() {
 
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Phòng ban</span>
-        {[["", "Tất cả", employees.length] as const, ...DEPT_ORDER.filter((d) => d !== NO_DEPT || deptCount.has(NO_DEPT)).map((d) => [d, d, deptCount.get(d) ?? 0] as const)].map(
-          ([value, label, n]) => (
+        {[["", "Tất cả", employees.length] as const, ...deptOptions.map((d) => [d, d, deptCount.get(d) ?? 0] as const)].map(
+          ([value, label, n]) => {
+            const on = value ? depts.has(value) : depts.size === 0;
+            return (
             <button
               key={value || "all"}
               type="button"
-              onClick={() => setDept(value)}
+              aria-pressed={on}
+              title={value ? "Bấm để chọn / bỏ chọn, chọn được nhiều phòng ban" : "Hiện tất cả phòng ban"}
+              onClick={() => (value ? toggleDept(value) : setPickedDepts([]))}
               className={cn(
                 "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition",
-                dept === value ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400",
+                on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400",
               )}
             >
               {value && <span className={cn("size-2 rounded-full", DEPT_STYLE[value]?.dot)} />}
               {label}
-              <span className={cn("tabular-nums", dept === value ? "text-white/70" : "text-slate-400")}>{n}</span>
+              <span className={cn("tabular-nums", on ? "text-white/70" : "text-slate-400")}>{n}</span>
             </button>
-          ),
+            );
+          },
         )}
         {awayCount > 0 && (
           <button

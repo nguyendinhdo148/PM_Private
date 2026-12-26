@@ -195,6 +195,10 @@ export function OpeningDialog({ emp, row, startMonth, onClose }: { emp: TimeEmpl
   );
 }
 
+/** Cột "Số dư ban đầu": đang ẩn. Cần xem / sửa lại thì đổi thành true (muốn sửa: mở thêm các phần "Đã khóa" bên dưới và ở backend) */
+const SHOW_OPENING: boolean = false;
+const COLS = SHOW_OPENING ? 10 : 9;
+
 export function LeaveView({ month, startDay, employees }: { month: string; startDay: number; employees: TimeEmployeeInfo[] }) {
   const leave = useQuery({
     queryKey: ["timekeeping-leave", month, startDay],
@@ -227,7 +231,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
               <th rowSpan={2} className={cn(TH, "text-left")}>Nhân viên</th>
               <th colSpan={4} className={cn(TH, "border-l-2 border-l-slate-300 bg-blue-50 text-blue-800")}>Phép năm · AL (cộng dồn)</th>
               <th colSpan={4} className={cn(TH, "border-l-2 border-l-slate-300 bg-violet-50 text-violet-800")}>Phép lễ · PH (cộng dồn)</th>
-              <th rowSpan={2} className={cn(TH, "border-l-2 border-l-slate-300")}>Số dư ban đầu</th>
+              {SHOW_OPENING && <th rowSpan={2} className={cn(TH, "border-l-2 border-l-slate-300")}>Số dư ban đầu</th>}
             </tr>
             <tr>
               <th className={cn(TH, "border-l-2 border-l-slate-300")} title="Phép năm còn đầu kỳ (dồn từ các kỳ trước)">Đầu kỳ</th>
@@ -243,7 +247,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
           <tbody>
             {groups.length === 0 && (
               <tr>
-                <td colSpan={10} className="py-12 text-center text-slate-500">
+                <td colSpan={COLS} className="py-12 text-center text-slate-500">
                   Không có nhân viên
                 </td>
               </tr>
@@ -251,7 +255,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
             {groups.map(({ dept, list }) => (
               <Fragment key={dept}>
                 <tr>
-                  <td colSpan={10} className={cn("border-y px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
+                  <td colSpan={COLS} className={cn("border-y px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide", DEPT_STYLE[dept]?.head)}>
                     <span className={cn("mr-1.5 inline-block size-2 rounded-full", DEPT_STYLE[dept]?.dot)} />
                     {dept} · {list.length} người
                     <AwayHint dept={dept} />
@@ -293,6 +297,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                           </td>
                         </>
                       )}
+                      {SHOW_OPENING && (
                       <td className={cn(TD, "border-l-2 border-l-slate-200 font-sans")}>
                         {/* Đã khóa: số tồn ban đầu đã nhập đủ, không cho sửa trên giao diện (mở lại: bỏ comment nút Nhập phép tồn + OpeningDialog, và leaveOpening ở backend) */}
                         <span className="text-xs text-slate-600" title={r?.opening?.note || undefined}>
@@ -314,6 +319,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
                         </button>
                         */}
                       </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -330,7 +336,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
           <b className="text-violet-700">Phép lễ PH</b> (sổ riêng): đi làm ngày lễ → cộng (hệ số) ngày, vd. ×3 = +3 · xếp PH thì trừ
         </span>
         <span>Đã xếp AL / PH lấy từ Lịch làm việc (nghỉ ½ ngày trừ 0,5) · đi làm ngày lễ = có chấm công ngày đó</span>
-        <span>Sổ phép bắt đầu từ kỳ 26/12/2026 · số dư ban đầu đã chốt, không sửa được</span>
+        <span>Sổ phép bắt đầu từ kỳ 26/12/2026</span>
       </Legend>
       {/* Đã khóa sửa số tồn ban đầu
       {editEmp && editRow && <OpeningDialog emp={editEmp} row={editRow} startMonth={leave.data?.startMonth ?? month} onClose={() => setEditing(null)} />}
