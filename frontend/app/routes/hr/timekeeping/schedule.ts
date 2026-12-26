@@ -76,8 +76,17 @@ export const STATUS: Record<PlanStatus, { label: string; short: string; cls: str
 
 /** Các loại nghỉ, theo thứ tự nút chọn */
 export const LEAVE_STATUSES = ["OFF", "P", "ABSENT", "HOLIDAY"] as const;
-/** Tên trạng thái, kèm "½ ngày" nếu nghỉ nửa ngày */
-export const statusLabel = (p: { status: PlanStatus; half?: boolean }) => STATUS[p.status].label + (p.half ? " ½ ngày" : "");
+/** Nghỉ nửa nào của ngày: START = nghỉ đầu giờ (OFF ghi góc trên), END = nghỉ cuối giờ (OFF ghi góc dưới) */
+export type HalfOff = "START" | "END";
+export const HALF_OFF: Record<HalfOff, string> = { END: "Đầu giờ làm, cuối giờ nghỉ", START: "Đầu giờ nghỉ, cuối giờ làm" };
+export const HALF_OFFS = ["END", "START"] as const;
+/** Gạch chéo ô nghỉ ½ ngày, từ góc dưới trái lên góc trên phải */
+export const HALF_SLASH = {
+  backgroundImage: "linear-gradient(to bottom right, transparent calc(50% - 0.6px), #c4b8a3 calc(50% - 0.6px), #c4b8a3 calc(50% + 0.6px), transparent calc(50% + 0.6px))",
+};
+/** Tên trạng thái, kèm "½ ngày" và nửa nào nếu nghỉ nửa ngày */
+export const statusLabel = (p: { status: PlanStatus; half?: boolean; halfOff?: HalfOff | null }) =>
+  STATUS[p.status].label + (p.half ? ` ½ ngày${p.halfOff ? ` (${HALF_OFF[p.halfOff].toLowerCase()})` : ""}` : "");
 
 export interface TimeEmployeeInfo {
   maChamCong: number;
@@ -97,6 +106,7 @@ export interface ScheduleDay {
   status: PlanStatus;
   /** Nghỉ nửa ngày */
   half?: boolean;
+  halfOff?: HalfOff | null;
   shiftTime: string | null;
   note: string;
   byName: string;
@@ -106,6 +116,7 @@ export interface Plan {
   status: PlanStatus;
   /** Nghỉ nửa ngày: không tính OT */
   half?: boolean;
+  halfOff?: HalfOff | null;
   /** Mã ca hoặc "HH:mm-HH:mm" */
   shiftTime: string | null;
   note?: string;
@@ -120,7 +131,8 @@ export const deptOf = (e?: TimeEmployeeInfo): string => ((DEPARTMENTS as readonl
 /** Lịch của 1 ngày đã xếp (null = chưa xếp) */
 export function scheduledPlan(ma: number, date: string, overrides: Map<string, ScheduleDay>): Plan | null {
   const o = overrides.get(`${ma}:${date}`);
-  return o ? { status: o.status, half: o.status !== "WORK" && Boolean(o.half), shiftTime: o.shiftTime, note: o.note, auto: false } : null;
+  const half = o ? o.status !== "WORK" && Boolean(o.half) : false;
+  return o ? { status: o.status, half, halfOff: half ? (o.halfOff ?? null) : null, shiftTime: o.shiftTime, note: o.note, auto: false } : null;
 }
 
 /** Lịch để tính OT: đã xếp, hoặc tự nhận theo giờ vào thực tế (inHm) nếu chưa xếp */

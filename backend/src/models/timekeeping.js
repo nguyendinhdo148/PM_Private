@@ -88,6 +88,8 @@ const timeScheduleDaySchema = new mongoose.Schema(
     status: { type: String, enum: ["WORK", "OFF", "P", "ABSENT", "HOLIDAY"], required: true },
     // Nghỉ nửa ngày (chỉ với trạng thái nghỉ): trừ 0,5 ngày phép / OFF, ngày đó không tính OT
     half: { type: Boolean, default: false },
+    // Nghỉ nửa nào: START = nghỉ đầu giờ, END = nghỉ cuối giờ (null = không rõ, dữ liệu cũ)
+    halfOff: { type: String, enum: ["START", "END", null], default: null },
     // Mã ca (THANG | GAY | HC | CHIEU) hoặc khoảng giờ "HH:mm-HH:mm"
     shiftTime: { type: String, default: null },
     note: { type: String, trim: true, default: "" },

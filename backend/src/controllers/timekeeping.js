@@ -312,7 +312,7 @@ export const getSchedule = async (req, res) => {
   try {
     const { from, to } = req.query;
     const days = await TimeScheduleDay.find({ date: { $gte: from, $lte: to } }).lean();
-    res.json(days.map((d) => ({ maChamCong: d.maChamCong, date: d.date, status: d.status, half: Boolean(d.half), shiftTime: d.shiftTime, note: d.note, byName: d.by?.name ?? "" })));
+    res.json(days.map((d) => ({ maChamCong: d.maChamCong, date: d.date, status: d.status, half: Boolean(d.half), halfOff: d.halfOff ?? null, shiftTime: d.shiftTime, note: d.note, byName: d.by?.name ?? "" })));
   } catch (error) {
     handleError(res, error);
   }
@@ -321,7 +321,7 @@ export const getSchedule = async (req, res) => {
 // Đặt lịch 1 hoặc nhiều ô (nhân viên + ngày). reset = trả về lịch mặc định.
 export const setSchedule = async (req, res) => {
   try {
-    const { items, reset, status, half, shiftTime, note = "" } = req.body;
+    const { items, reset, status, half, halfOff, shiftTime, note = "" } = req.body;
     if (reset) {
       await TimeScheduleDay.deleteMany({ $or: items.map((i) => ({ maChamCong: i.maChamCong, date: i.date })) });
       return res.json({ ok: true });
@@ -334,6 +334,7 @@ export const setSchedule = async (req, res) => {
             $set: {
               status,
               half: status !== "WORK" && Boolean(half),
+              halfOff: status !== "WORK" && half ? halfOff || null : null,
               shiftTime: status === "WORK" ? shiftTime || null : null,
               note,
               by: { id: req.user._id, name: req.user.name },

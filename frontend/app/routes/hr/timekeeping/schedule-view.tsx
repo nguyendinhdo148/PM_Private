@@ -13,6 +13,9 @@ import { isHm, TimeInput } from "./edit-dialog";
 import {
   DEPT_ORDER,
   DEPT_STYLE,
+  HALF_OFF,
+  HALF_OFFS,
+  HALF_SLASH,
   LEAVE_STATUSES,
   SHIFT_CODES,
   SHIFT_TYPES,
@@ -22,6 +25,7 @@ import {
   shiftRange,
   shiftsOf,
   statusLabel,
+  type HalfOff,
   type Plan,
   type PlanStatus,
   type ScheduleDay,
@@ -53,7 +57,7 @@ export function PlanLabel({ plan }: { plan: Plan | null }) {
     );
   }
   const s = STATUS[plan.status];
-  return <span className={cn("rounded px-1 font-sans text-[11px] font-bold", s.cls)}>{plan.half && "½"}{s.short}</span>;
+  return <span className={cn("rounded px-1 font-sans text-[11px] font-bold", s.cls)}>{plan.half && !plan.halfOff && "½"}{s.short}</span>;
 }
 
 // ===== Chọn ca cho 1 ô =====
@@ -89,7 +93,7 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
     };
   }, [onClose]);
 
-  const save = async (body: { status?: PlanStatus; half?: boolean; shiftTime?: string | null; reset?: boolean }) => {
+  const save = async (body: { status?: PlanStatus; half?: boolean; halfOff?: HalfOff; shiftTime?: string | null; reset?: boolean }) => {
     setBusy(true);
     try {
       await updateData("/timekeeping/schedule", { items: [{ maChamCong: emp.maChamCong, date }], note: note.trim(), ...body });
@@ -170,20 +174,35 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
         ))}
       </div>
       <p className="mb-1 text-xs font-medium text-slate-500">Nghỉ ½ ngày (không tính OT)</p>
-      <div className="mb-2 grid grid-cols-4 gap-1">
-        {LEAVE_STATUSES.map((st) => (
-          <button
-            key={st}
-            type="button"
-            disabled={busy}
-            title={statusLabel({ status: st, half: true })}
-            onClick={() => save({ status: st, half: true })}
-            className={cn("h-7 rounded-md text-[11px] font-semibold", STATUS[st].cls, plan?.status === st && plan.half && "ring-2 ring-slate-900")}
-          >
-            ½ {STATUS[st].short}
-          </button>
-        ))}
-      </div>
+      {HALF_OFFS.map((part) => (
+        <div key={part} className="mb-2">
+          <p className="mb-0.5 text-[11px] text-slate-500">{HALF_OFF[part]}</p>
+          <div className="grid grid-cols-4 gap-1">
+            {LEAVE_STATUSES.map((st) => {
+              const label = statusLabel({ status: st, half: true, halfOff: part });
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  disabled={busy}
+                  title={label}
+                  aria-label={label}
+                  onClick={() => save({ status: st, half: true, halfOff: part })}
+                  style={HALF_SLASH}
+                  className={cn(
+                    "flex h-9 rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight",
+                    part === "END" ? "items-end justify-end" : "items-start justify-start",
+                    STATUS[st].cls,
+                    plan?.status === st && plan.half && plan.halfOff === part && "ring-2 ring-slate-900",
+                  )}
+                >
+                  {STATUS[st].short}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú (không bắt buộc)" className="mb-2 h-8 w-full rounded-md border border-slate-200 px-2 text-xs outline-none focus:border-blue-400" />
       {plan && (
         <button type="button" disabled={busy} onClick={() => save({ reset: true })} className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600">
@@ -413,6 +432,7 @@ export function ScheduleView({
                               ]
                                 .filter(Boolean)
                                 .join("\n")}
+                              style={plan?.halfOff ? HALF_SLASH : undefined}
                               className={cn(
                                 line,
                                 "cursor-pointer px-0 py-1 text-center align-middle font-mono text-[12px] leading-tight hover:bg-blue-50",
@@ -420,8 +440,17 @@ export function ScheduleView({
                                 picker?.ma === e.maChamCong && picker.date === d && "shadow-[inset_0_0_0_2px_#2563eb]",
                               )}
                             >
-                              <PlanLabel plan={plan} />
-                              {act && (
+                              {/* Nghỉ ½ ngày: nhãn nằm ở nửa nghỉ, giờ vào nằm ở nửa đi làm */}
+                              {plan?.halfOff && (
+                                <div className={cn("flex min-h-9 justify-between px-0.5", plan.halfOff === "END" ? "flex-col" : "flex-col-reverse")}>
+                                  <div className={cn("text-[10px] text-slate-500", plan.halfOff === "END" ? "text-left" : "text-right")}>{act}</div>
+                                  <div className={plan.halfOff === "END" ? "text-right" : "text-left"}>
+                                    <PlanLabel plan={plan} />
+                                  </div>
+                                </div>
+                              )}
+                              {!plan?.halfOff && <PlanLabel plan={plan} />}
+                              {act && !plan?.halfOff && (
                                 <div className={cn("text-[10px]", late ? "font-bold text-rose-600" : workedOnOff ? "font-bold text-amber-600" : "text-slate-400")}>{act}</div>
                               )}
                             </td>
@@ -449,7 +478,7 @@ export function ScheduleView({
           </span>
         ))}
         <span>
-          <b>½</b> nghỉ nửa ngày, không tính OT
+          <b>Ô gạch chéo</b> nghỉ ½ ngày, không tính OT: nhãn ở dưới = nghỉ cuối giờ, ở trên = nghỉ đầu giờ
         </span>
         <span>
           Số nhỏ: giờ vào thực tế · <b className="text-rose-600">đỏ</b> trễ hơn {LATE_MIN} phút · <b className="text-amber-600">vàng</b> đi làm ngày nghỉ

@@ -62,6 +62,7 @@ router.put(
       status: z.enum(["WORK", "OFF", "P", "ABSENT", "HOLIDAY"]).optional(),
       // Nghỉ nửa ngày
       half: z.boolean().optional(),
+      halfOff: z.enum(["START", "END"]).nullable().optional(),
       shiftTime: shiftCode.nullable().optional(),
       note: z.string().trim().max(200).optional(),
     }).refine((b) => b.reset || b.status, "Thiếu trạng thái"),

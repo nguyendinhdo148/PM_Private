@@ -20,7 +20,7 @@ import {
   todayKey,
   type Shift,
 } from "./shifts";
-import { DEPT_ORDER, DEPT_STYLE, scheduledPlan, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
+import { DEPT_ORDER, DEPT_STYLE, HALF_SLASH, scheduledPlan, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
 import { CellPicker, PlanLabel } from "./schedule-view";
 import { ledgerRow, type OtLedger } from "./ot-carry";
 import { DeptPicker } from "./dept-picker";
@@ -289,9 +289,23 @@ export function MonthView({
                     </div>
                     <p className="text-[10px] leading-tight text-slate-400">Mã {e.ma}</p>
                   </td>
-                  {days.map((d) => (
+                  {days.map((d) => {
+                    const plan = scheduledPlan(e.ma, d, overrides);
+                    const label = plan && (
+                      <div
+                        className={cn(
+                          "leading-none [&>span]:px-0.5 [&>span]:text-[9.5px]",
+                          plan.halfOff === "END" && "mt-auto text-right",
+                          plan.halfOff === "START" && "text-left",
+                        )}
+                      >
+                        <PlanLabel plan={plan} />
+                      </div>
+                    );
+                    return (
                     <td
                       key={d}
+                      style={plan?.halfOff ? HALF_SLASH : undefined}
                       onClick={(ev) => setPicker({ ma: e.ma, date: d, rect: ev.currentTarget.getBoundingClientRect() })}
                       title="Bấm chỗ trống để xếp ca"
                       className={cn(
@@ -301,14 +315,9 @@ export function MonthView({
                         picker?.ma === e.ma && picker.date === d && "shadow-[inset_0_0_0_2px_#2563eb]",
                       )}
                     >
-                      {(() => {
-                        const plan = scheduledPlan(e.ma, d, overrides);
-                        return plan ? (
-                          <div className="leading-none [&>span]:px-0.5 [&>span]:text-[9.5px]">
-                            <PlanLabel plan={plan} />
-                          </div>
-                        ) : null;
-                      })()}
+                      {/* Nghỉ ½ ngày: nhãn nằm trên (nghỉ đầu giờ) hoặc dưới (nghỉ cuối giờ) */}
+                      <div className={plan?.halfOff ? "flex min-h-9 flex-col" : undefined}>
+                      {plan?.halfOff !== "END" && label}
                       {absentOn.has(d) && (
                         <div
                           className="mx-auto mt-0.5 w-fit rounded bg-rose-600 px-1 font-mono text-[10px] font-bold leading-[14px] text-white"
@@ -357,8 +366,11 @@ export function MonthView({
                           </div>
                         );
                       })}
+                      {plan?.halfOff === "END" && label}
+                      </div>
                     </td>
-                  ))}
+                    );
+                  })}
                   {showSums && (
                   <>
                   <td className={cn(SUM, zebra, "border-l-2 border-l-slate-300 text-slate-900")}>{e.ca}</td>
@@ -417,7 +429,7 @@ export function MonthView({
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-blue-600" />Hôm nay</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-blue-50 ring-2 ring-blue-500" />đã sửa tay (giờ chấm / OT)</span>
         <span>
-          Nhãn trên cùng = ca đã xếp (<b>Thẳng</b> / <b>Gãy</b> / <b>HC</b> / <b>Chiều</b> / OFF / AL / PH / UP) · <b>½</b> = nghỉ nửa ngày, không tính OT
+          Nhãn trên cùng = ca đã xếp (<b>Thẳng</b> / <b>Gãy</b> / <b>HC</b> / <b>Chiều</b> / OFF / AL / PH / UP) · <b>ô gạch chéo</b> = nghỉ ½ ngày, không tính OT (nhãn dưới: nghỉ cuối giờ, nhãn trên: nghỉ đầu giờ)
         </span>
         <span className="text-slate-400">Bấm giờ để sửa giờ / OT · bấm chỗ trống hoặc nhãn ca để xếp ca</span>
       </Legend>
