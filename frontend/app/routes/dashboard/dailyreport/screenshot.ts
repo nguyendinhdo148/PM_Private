@@ -1,4 +1,4 @@
-import html2canvas from 'html2canvas-pro';
+import { captureElement } from "@/lib/capture-element";
 
 // Logic chụp ảnh báo cáo (#report-container) bằng html2canvas.
 
@@ -182,7 +182,7 @@ export const captureReportScreenshot = async ({
     freshElement.style.maxWidth = `${contentWidth}px`;
     freshElement.style.padding = `${paddingLeft}px ${paddingRight}px`;
 
-    const canvas = await html2canvas(freshElement, {
+    const canvas = await captureElement(freshElement, {
       scale: 2.5,
       useCORS: true,
       allowTaint: false,

@@ -3,7 +3,7 @@ import type { Employee, EmployeeForm, EmployeeStatus } from "./types";
 import { EMPTY_FORM, STATUS_OPTIONS } from "./constants";
 
 import { employeeToForm, formToPayload } from "./utils/employee-form";
-import html2canvas from "html2canvas-pro";
+import { captureElement } from "@/lib/capture-element";
 import {
   createEmployee,
   deleteEmployee,
@@ -1059,7 +1059,7 @@ function OrganizationChart({
       const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
       const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
 
-      const canvas = await html2canvas(element, {
+      const canvas = await captureElement(element, {
         backgroundColor: "#ffffff",
         scale: 2,
         useCORS: true,

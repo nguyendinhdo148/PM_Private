@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select as SelectUI, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, GlassWater, Search, Calendar, RefreshCcw, Minus, Plus, Trash2, User, FileText, Wine, Edit3, XCircle, CheckCircle2, PlusCircle, ArrowUpDown, X, ChevronDown, ChevronUp, ReceiptText, Camera } from "lucide-react";
 import { fetchData, postData, updateData, deleteData } from "@/lib/fetch-util";
-import html2canvas from 'html2canvas-pro';
+import { captureElement } from "@/lib/capture-element";
 
 // ===== DÁN LẠI MẢNG wineData CỦA BẠN VÀO ĐÂY =====
 const wineData = [
@@ -493,7 +493,7 @@ export default function WineCommissionPage() {
     try {
       const captureWidth = Math.ceil(summaryRef.current.getBoundingClientRect().width);
 
-      const canvas = await html2canvas(summaryRef.current, {
+      const canvas = await captureElement(summaryRef.current, {
         scale: 2,
         useCORS: true,
         backgroundColor: "#ffffff",

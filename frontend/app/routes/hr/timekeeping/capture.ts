@@ -1,13 +1,14 @@
+import { captureElement } from "@/lib/capture-element";
+
 /**
  * Chụp 1 vùng bảng thành PNG và tải về (html2canvas-pro).
  * Trong vùng chụp: [data-capture-root] là gốc, [data-capture-scroll] là khung cuộn (bung hết khi chụp),
  * [data-no-capture] bị ẩn, [data-only-capture] chỉ hiện trên ảnh (vd. tiêu đề).
  */
 export async function captureTable(el: HTMLElement, filename: string) {
-  const { default: html2canvas } = await import("html2canvas-pro");
   const table = el.querySelector("table");
   const width = (table?.scrollWidth ?? el.scrollWidth) + 32;
-  const canvas = await html2canvas(el, {
+  const canvas = await captureElement(el, {
     backgroundColor: "#ffffff",
     scale: 2,
     width,

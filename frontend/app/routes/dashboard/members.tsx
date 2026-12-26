@@ -7,7 +7,7 @@ import { Select as SelectUI, SelectContent, SelectItem, SelectTrigger, SelectVal
 import { Trash2, Save, Users, Star, PlusCircle, FileText, AlertCircle, Camera } from "lucide-react";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { fetchData, postData, updateData, deleteData } from "@/lib/fetch-util";
-import html2canvas from "html2canvas-pro";
+import { captureElement } from "@/lib/capture-element";
 
 type StaffMember = {
   _id: string;
@@ -289,7 +289,7 @@ export default function TipManagement() {
       // Đợi UI ổn định
       await new Promise((r) => setTimeout(r, 100));
 
-      const canvas = await html2canvas(captureRef.current, {
+      const canvas = await captureElement(captureRef.current, {
         scale: 3,
         useCORS: true,
         backgroundColor: "#ffffff",
