@@ -86,7 +86,9 @@ const timeScheduleDaySchema = new mongoose.Schema(
     maChamCong: { type: Number, required: true },
     date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
     status: { type: String, enum: ["WORK", "OFF", "P", "ABSENT", "HOLIDAY"], required: true },
-    // Mã ca (THANG | GAY | HC) hoặc khoảng giờ "HH:mm-HH:mm"
+    // Nghỉ nửa ngày (chỉ với trạng thái nghỉ): trừ 0,5 ngày phép / OFF, ngày đó không tính OT
+    half: { type: Boolean, default: false },
+    // Mã ca (THANG | GAY | HC | CHIEU) hoặc khoảng giờ "HH:mm-HH:mm"
     shiftTime: { type: String, default: null },
     note: { type: String, trim: true, default: "" },
     by: { id: mongoose.Schema.Types.ObjectId, name: String },

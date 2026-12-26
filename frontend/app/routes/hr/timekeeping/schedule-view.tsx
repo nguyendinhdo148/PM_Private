@@ -13,12 +13,15 @@ import { isHm, TimeInput } from "./edit-dialog";
 import {
   DEPT_ORDER,
   DEPT_STYLE,
+  LEAVE_STATUSES,
+  SHIFT_CODES,
   SHIFT_TYPES,
   STATUS,
   deptOf,
   scheduledPlan,
   shiftRange,
   shiftsOf,
+  statusLabel,
   type Plan,
   type PlanStatus,
   type ScheduleDay,
@@ -36,6 +39,7 @@ export const SHIFT_CLS: Record<string, string> = {
   THANG: "bg-sky-100 text-sky-800",
   GAY: "bg-amber-100 text-amber-800",
   HC: "bg-slate-200 text-slate-700",
+  CHIEU: "bg-violet-100 text-violet-800",
 };
 
 export function PlanLabel({ plan }: { plan: Plan | null }) {
@@ -49,7 +53,7 @@ export function PlanLabel({ plan }: { plan: Plan | null }) {
     );
   }
   const s = STATUS[plan.status];
-  return <span className={cn("rounded px-1 font-sans text-[11px] font-bold", s.cls)}>{s.short}</span>;
+  return <span className={cn("rounded px-1 font-sans text-[11px] font-bold", s.cls)}>{plan.half && "½"}{s.short}</span>;
 }
 
 // ===== Chọn ca cho 1 ô =====
@@ -85,7 +89,7 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
     };
   }, [onClose]);
 
-  const save = async (body: { status?: PlanStatus; shiftTime?: string | null; reset?: boolean }) => {
+  const save = async (body: { status?: PlanStatus; half?: boolean; shiftTime?: string | null; reset?: boolean }) => {
     setBusy(true);
     try {
       await updateData("/timekeeping/schedule", { items: [{ maChamCong: emp.maChamCong, date }], note: note.trim(), ...body });
@@ -117,7 +121,7 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
 
       <p className="mb-1 text-xs font-medium text-slate-500">Đi làm</p>
       <div className="mb-2 space-y-1">
-        {shiftsOf(deptOf(emp)).map((code) => {
+        {shiftsOf(deptOf(emp), date).map((code) => {
           const t = SHIFT_TYPES[code];
           return (
             <button
@@ -150,18 +154,33 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
         </button>
       </div>
 
-      <p className="mb-1 text-xs font-medium text-slate-500">Nghỉ</p>
+      <p className="mb-1 text-xs font-medium text-slate-500">Nghỉ nguyên ngày</p>
       <div className="mb-2 grid grid-cols-4 gap-1">
-        {(["OFF", "P", "ABSENT", "HOLIDAY"] as const).map((st) => (
+        {LEAVE_STATUSES.map((st) => (
           <button
             key={st}
             type="button"
             disabled={busy}
             title={STATUS[st].label}
             onClick={() => save({ status: st })}
-            className={cn("h-8 rounded-md text-xs font-bold", STATUS[st].cls, plan?.status === st && "ring-2 ring-slate-900")}
+            className={cn("h-8 rounded-md text-xs font-bold", STATUS[st].cls, plan?.status === st && !plan.half && "ring-2 ring-slate-900")}
           >
             {STATUS[st].short}
+          </button>
+        ))}
+      </div>
+      <p className="mb-1 text-xs font-medium text-slate-500">Nghỉ ½ ngày (không tính OT)</p>
+      <div className="mb-2 grid grid-cols-4 gap-1">
+        {LEAVE_STATUSES.map((st) => (
+          <button
+            key={st}
+            type="button"
+            disabled={busy}
+            title={statusLabel({ status: st, half: true })}
+            onClick={() => save({ status: st, half: true })}
+            className={cn("h-7 rounded-md text-[11px] font-semibold", STATUS[st].cls, plan?.status === st && plan.half && "ring-2 ring-slate-900")}
+          >
+            ½ {STATUS[st].short}
           </button>
         ))}
       </div>
@@ -382,13 +401,13 @@ export function ScheduleView({
                           const r = plan?.status === "WORK" ? shiftRange(plan.shiftTime) : null;
                           const act = actual.get(`${e.maChamCong}:${d}`);
                           const late = r && act && toMin(act) - toMin(r.start) > LATE_MIN;
-                          const workedOnOff = plan && plan.status !== "WORK" && act;
+                          const workedOnOff = plan && plan.status !== "WORK" && !plan.half && act;
                           return (
                             <td
                               key={d}
                               onClick={(ev) => setPicker({ ma: e.maChamCong, date: d, rect: ev.currentTarget.getBoundingClientRect() })}
                               title={[
-                                plan ? (r ? `${r.label} ${r.detail}` : STATUS[plan.status].label) : "Chưa xếp lịch",
+                                plan ? (r ? `${r.label} ${r.detail}` : statusLabel(plan)) : "Chưa xếp lịch",
                                 plan?.note,
                                 act ? `Vào thực tế ${act}${late ? " (trễ)" : ""}` : "",
                               ]
@@ -418,16 +437,20 @@ export function ScheduleView({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-slate-200 bg-slate-50/60 px-3 py-1.5 text-xs text-slate-600">
-        {(["THANG", "GAY", "HC"] as const).map((c) => (
+        {SHIFT_CODES.map((c) => (
           <span key={c}>
             <span className={cn("rounded px-1 font-bold", SHIFT_CLS[c])}>{SHIFT_TYPES[c].short}</span> {SHIFT_TYPES[c].detail}
+            {c === "CHIEU" && " (T7, CN)"}
           </span>
         ))}
-        {(["OFF", "P", "ABSENT", "HOLIDAY"] as const).map((st) => (
+        {LEAVE_STATUSES.map((st) => (
           <span key={st}>
             <span className={cn("rounded px-1 font-bold", STATUS[st].cls)}>{STATUS[st].short}</span> {STATUS[st].label}
           </span>
         ))}
+        <span>
+          <b>½</b> nghỉ nửa ngày, không tính OT
+        </span>
         <span>
           Số nhỏ: giờ vào thực tế · <b className="text-rose-600">đỏ</b> trễ hơn {LATE_MIN} phút · <b className="text-amber-600">vàng</b> đi làm ngày nghỉ
         </span>

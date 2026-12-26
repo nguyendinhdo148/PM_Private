@@ -31,8 +31,8 @@ router.post("/sync-sql", syncFromSql);
 
 // Phòng ban & lịch làm việc
 const HM = "([01]\\d|2[0-3]):[0-5]\\d";
-// Ca: mã ca có sẵn (THANG 14:00-22:00, GAY 10:00-14:00 + 18:00-22:00, HC hành chính) hoặc khoảng giờ "HH:mm-HH:mm"
-const shiftCode = z.string().regex(new RegExp(`^(THANG|GAY|HC|${HM}-${HM})$`), "Ca không hợp lệ");
+// Ca: mã ca có sẵn (THANG 14:00-22:00, GAY 10:00-14:00 + 18:00-22:00, HC hành chính, CHIEU 15:30-24:00 cho T7 / CN) hoặc khoảng giờ "HH:mm-HH:mm"
+const shiftCode = z.string().regex(new RegExp(`^(THANG|GAY|HC|CHIEU|${HM}-${HM})$`), "Ca không hợp lệ");
 router.get("/employees", getEmployees);
 router.patch(
   "/employees/:ma",
@@ -60,6 +60,8 @@ router.put(
       items: z.array(z.object({ maChamCong: z.number().int(), date: day })).min(1).max(2000),
       reset: z.boolean().optional(),
       status: z.enum(["WORK", "OFF", "P", "ABSENT", "HOLIDAY"]).optional(),
+      // Nghỉ nửa ngày
+      half: z.boolean().optional(),
       shiftTime: shiftCode.nullable().optional(),
       note: z.string().trim().max(200).optional(),
     }).refine((b) => b.reset || b.status, "Thiếu trạng thái"),

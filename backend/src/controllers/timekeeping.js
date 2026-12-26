@@ -312,7 +312,7 @@ export const getSchedule = async (req, res) => {
   try {
     const { from, to } = req.query;
     const days = await TimeScheduleDay.find({ date: { $gte: from, $lte: to } }).lean();
-    res.json(days.map((d) => ({ maChamCong: d.maChamCong, date: d.date, status: d.status, shiftTime: d.shiftTime, note: d.note, byName: d.by?.name ?? "" })));
+    res.json(days.map((d) => ({ maChamCong: d.maChamCong, date: d.date, status: d.status, half: Boolean(d.half), shiftTime: d.shiftTime, note: d.note, byName: d.by?.name ?? "" })));
   } catch (error) {
     handleError(res, error);
   }
@@ -321,7 +321,7 @@ export const getSchedule = async (req, res) => {
 // Đặt lịch 1 hoặc nhiều ô (nhân viên + ngày). reset = trả về lịch mặc định.
 export const setSchedule = async (req, res) => {
   try {
-    const { items, reset, status, shiftTime, note = "" } = req.body;
+    const { items, reset, status, half, shiftTime, note = "" } = req.body;
     if (reset) {
       await TimeScheduleDay.deleteMany({ $or: items.map((i) => ({ maChamCong: i.maChamCong, date: i.date })) });
       return res.json({ ok: true });
@@ -333,6 +333,7 @@ export const setSchedule = async (req, res) => {
           update: {
             $set: {
               status,
+              half: status !== "WORK" && Boolean(half),
               shiftTime: status === "WORK" ? shiftTime || null : null,
               note,
               by: { id: req.user._id, name: req.user.name },
@@ -442,15 +443,15 @@ export const getLeave = async (req, res) => {
     const [employees, holidays, days] = await Promise.all([
       TimeEmployee.find().lean(),
       TimeHoliday.find({ date: { $lte: to } }).lean(),
-      TimeScheduleDay.find({ status: { $in: ["P", "OFF", "HOLIDAY"] }, date: { $lte: to } }, { maChamCong: 1, date: 1, status: 1 }).lean(),
+      TimeScheduleDay.find({ status: { $in: ["P", "OFF", "HOLIDAY"] }, date: { $lte: to } }, { maChamCong: 1, date: 1, status: 1, half: 1 }).lean(),
     ]);
     const worked = await holidayWorkers(holidays.map((h) => h.date));
 
-    // Số ngày AL (P) / PH (HOLIDAY) / OFF theo nhân viên + kỳ
+    // Số ngày AL (P) / PH (HOLIDAY) / OFF theo nhân viên + kỳ (nghỉ nửa ngày = 0,5)
     const count = { P: new Map(), OFF: new Map(), HOLIDAY: new Map() };
     for (const d of days) {
       const key = `${d.maChamCong}|${monthOf(d.date, sd)}`;
-      count[d.status].set(key, (count[d.status].get(key) ?? 0) + 1);
+      count[d.status].set(key, (count[d.status].get(key) ?? 0) + (d.half ? 0.5 : 1));
     }
     const n = (status, ma, m) => count[status].get(`${ma}|${m}`) ?? 0;
     const holidaysOfMonth = new Map();

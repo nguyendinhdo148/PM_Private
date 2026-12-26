@@ -5,7 +5,7 @@
 //  - Ca qua 0h phải ra trước 6h sáng hôm sau: lần chấm buổi sáng hôm sau là giờ vào ca mới,
 //    không phải giờ ra (vd. 18:14 → 08:51 hôm sau là ca thiếu giờ ra + ca sáng mới).
 //  - OT theo lịch ca của ngày đó (xem schedule.ts): vào sớm hơn giờ bắt đầu ca + ra muộn hơn giờ kết thúc ca;
-//    vào trễ / ra sớm là −OT. Làm vào ngày được xếp nghỉ: cả ca là +OT. Không có lịch nào: so giờ ra với mốc OT
+//    vào trễ / ra sớm là −OT. Làm vào ngày được xếp nghỉ: cả ca là +OT; nghỉ ½ ngày: không tính +OT / −OT. Không có lịch nào: so giờ ra với mốc OT
 //    (mặc định 22:00). Clear OT = +OT − (−OT). Ca thiếu giờ vào / ra không tính OT. Không làm tròn.
 //  - Kỳ công tháng M: từ ngày 26 tháng M-1 đến ngày 25 tháng M.
 //  - Lần chấm lẻ (không ghép được cặp) có thể là quên chấm giờ ra HOẶC quên chấm giờ vào. Đoán bằng cách so
@@ -13,7 +13,7 @@
 //    gần giờ ra quen thuộc hơn → ca thiếu giờ vào. Nhân viên có ít ca đủ thì dùng giờ quen thuộc của cả công ty.
 // Giờ là "giờ đồng hồ" của máy chấm công ghi dạng UTC, nên đọc thẳng chuỗi ISO, không đổi múi giờ.
 
-import { shiftRange, STATUS, type Plan, type PlanStatus } from "./schedule";
+import { shiftRange, statusLabel, type Plan, type PlanStatus } from "./schedule";
 
 export interface Punch {
   /** ID bên SQL; lần chấm bổ sung tay có dạng "m:<id>" */
@@ -208,6 +208,8 @@ const at = (day: string, hm: string) => new Date(`${day}T${hm}:00Z`).getTime();
 /** OT của một ca (phút). Có ca làm: so giờ vào / ra với giờ bắt đầu / kết thúc ca. Không có: so giờ ra với mốc otAt. */
 function calcOT(inP: Punch, out: Punch, day: string, plan: Plan | null, otAt: string): Shift["ot"] {
   const mins = (t(out) - t(inP)) / 60000;
+  // Nghỉ ½ ngày: không cộng, không trừ OT
+  if (plan?.half) return { plus: 0, minus: 0, early: 0, late: 0 };
   if (plan && plan.status !== "WORK") return { plus: mins, minus: 0, early: 0, late: 0, off: true };
   const r = shiftRange(plan?.shiftTime);
   if (r) {
@@ -226,7 +228,7 @@ function calcOT(inP: Punch, out: Punch, day: string, plan: Plan | null, otAt: st
 
 const planInfo = (plan: Plan | null, otAt: string): Shift["plan"] => {
   if (!plan) return { status: "WORK", label: `Chưa có ca (so với mốc ${otAt})`, detail: "", start: null, end: otAt, auto: true };
-  if (plan.status !== "WORK") return { status: plan.status, label: STATUS[plan.status].label, detail: "", start: null, end: null, auto: plan.auto };
+  if (plan.status !== "WORK") return { status: plan.status, label: statusLabel(plan), detail: plan.half ? "(không tính OT)" : "", start: null, end: null, auto: plan.auto };
   const r = shiftRange(plan.shiftTime);
   return r ? { status: "WORK", label: r.label, detail: r.detail, start: r.start, end: r.end, auto: plan.auto } : null;
 };

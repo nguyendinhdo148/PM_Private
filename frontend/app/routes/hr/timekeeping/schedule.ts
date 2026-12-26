@@ -1,8 +1,9 @@
 // Phòng ban & lịch làm việc:
 //  - Người xếp lịch bấm từng ô (nhân viên + ngày) để chọn ca hoặc OFF / phép / vắng / lễ. Không có lịch mặc định.
 //  - Ca: Ca thẳng 14:00–22:00; Ca gãy 10:00–14:00 + 18:00–22:00 (máy chỉ chấm 2 lần nên chỉ xét giờ đầu 10:00
-//    và giờ cuối 22:00, giờ giữa bỏ qua); Hành chính (văn phòng); hoặc tự nhập "HH:mm-HH:mm".
+//    và giờ cuối 22:00, giờ giữa bỏ qua); Hành chính (văn phòng); Ca chiều 15:30–24:00 (chỉ T7 / CN); hoặc tự nhập "HH:mm-HH:mm".
 //  - OT tính theo ca: vào sớm hơn giờ bắt đầu + ra muộn hơn giờ kết thúc (vào trễ / ra sớm là −OT).
+//  - Nghỉ ½ ngày (OFF / AL / UP / PH): trừ 0,5 ngày, ngày đó không tính +OT / −OT.
 //  - Ngày chưa xếp lịch: chỉ để tính OT, tự nhận ca theo giờ vào — Văn phòng là hành chính; phòng khác gần 10:00 là
 //    ca gãy, gần 14:00 là ca thẳng. Không hiện lên bảng lịch.
 
@@ -18,12 +19,14 @@ export const DEPT_STYLE: Record<string, { dot: string; head: string }> = {
   [NO_DEPT]: { dot: "bg-slate-400", head: "bg-slate-100 text-slate-700 border-slate-200" },
 };
 
-/** Loại ca có sẵn. shiftTime lưu mã ca ("THANG" | "GAY" | "HC") hoặc khoảng giờ "HH:mm-HH:mm". */
+/** Loại ca có sẵn. shiftTime lưu mã ca ("THANG" | "GAY" | "HC" | "CHIEU") hoặc khoảng giờ "HH:mm-HH:mm". */
 export const SHIFT_TYPES = {
   // paid = số phút công của ca (có lịch mà không đi làm → trừ OT đúng số này)
   THANG: { label: "Ca thẳng", short: "Thẳng", start: "14:00", end: "22:00", detail: "14:00 – 22:00", paid: 480 },
   GAY: { label: "Ca gãy", short: "Gãy", start: "10:00", end: "22:00", detail: "10:00 – 14:00 + 18:00 – 22:00", paid: 480 },
   HC: { label: "Hành chính", short: "HC", start: "08:30", end: "17:30", detail: "08:30 – 17:30 (nghỉ trưa 1 tiếng)", paid: 480 },
+  // end "00:00" = 24:00 (nửa đêm, sang ngày hôm sau)
+  CHIEU: { label: "Ca chiều", short: "Chiều", start: "15:30", end: "00:00", detail: "15:30 – 24:00", paid: 510 },
 } as const;
 export type ShiftCode = keyof typeof SHIFT_TYPES;
 export const SHIFT_CODES = Object.keys(SHIFT_TYPES) as ShiftCode[];
@@ -48,8 +51,12 @@ export function shiftRange(code: string | null | undefined): ShiftRange | null {
   return { start: m[1], end: m[2], paid, label: "Ca riêng", short: `${m[1].replace(/^0/, "")}-${m[2].replace(/^0/, "")}`, detail: `${m[1]} – ${m[2]}` };
 }
 
-/** Thứ tự nút chọn ca theo phòng ban */
-export const shiftsOf = (dept: string): ShiftCode[] => (dept === "Văn phòng" ? ["HC", "THANG", "GAY"] : ["THANG", "GAY", "HC"]);
+/** Thứ tự nút chọn ca theo phòng ban; Ca chiều chỉ có Thứ 7 / Chủ nhật */
+export const shiftsOf = (dept: string, date: string): ShiftCode[] => {
+  const list: ShiftCode[] = dept === "Văn phòng" ? ["HC", "THANG", "GAY"] : ["THANG", "GAY", "HC"];
+  const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return wd === 0 || wd === 6 ? [...list, "CHIEU"] : list;
+};
 
 /** Tự nhận ca thẳng / ca gãy theo giờ vào thực tế: gần giờ bắt đầu ca nào hơn thì là ca đó */
 export function autoShift(inHm: string, dept?: string): ShiftCode {
@@ -67,6 +74,11 @@ export const STATUS: Record<PlanStatus, { label: string; short: string; cls: str
   HOLIDAY: { label: "Nghỉ lễ", short: "PH", cls: "bg-violet-100 text-violet-700" },
 };
 
+/** Các loại nghỉ, theo thứ tự nút chọn */
+export const LEAVE_STATUSES = ["OFF", "P", "ABSENT", "HOLIDAY"] as const;
+/** Tên trạng thái, kèm "½ ngày" nếu nghỉ nửa ngày */
+export const statusLabel = (p: { status: PlanStatus; half?: boolean }) => STATUS[p.status].label + (p.half ? " ½ ngày" : "");
+
 export interface TimeEmployeeInfo {
   maChamCong: number;
   maNhanVien: string;
@@ -83,6 +95,8 @@ export interface ScheduleDay {
   maChamCong: number;
   date: string;
   status: PlanStatus;
+  /** Nghỉ nửa ngày */
+  half?: boolean;
   shiftTime: string | null;
   note: string;
   byName: string;
@@ -90,6 +104,8 @@ export interface ScheduleDay {
 
 export interface Plan {
   status: PlanStatus;
+  /** Nghỉ nửa ngày: không tính OT */
+  half?: boolean;
   /** Mã ca hoặc "HH:mm-HH:mm" */
   shiftTime: string | null;
   note?: string;
@@ -104,7 +120,7 @@ export const deptOf = (e?: TimeEmployeeInfo): string => ((DEPARTMENTS as readonl
 /** Lịch của 1 ngày đã xếp (null = chưa xếp) */
 export function scheduledPlan(ma: number, date: string, overrides: Map<string, ScheduleDay>): Plan | null {
   const o = overrides.get(`${ma}:${date}`);
-  return o ? { status: o.status, shiftTime: o.shiftTime, note: o.note, auto: false } : null;
+  return o ? { status: o.status, half: o.status !== "WORK" && Boolean(o.half), shiftTime: o.shiftTime, note: o.note, auto: false } : null;
 }
 
 /** Lịch để tính OT: đã xếp, hoặc tự nhận theo giờ vào thực tế (inHm) nếu chưa xếp */

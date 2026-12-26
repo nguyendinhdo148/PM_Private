@@ -327,7 +327,7 @@ export function LeaveView({ month, startDay, employees }: { month: string; start
         <span>
           <b className="text-violet-700">Phép lễ PH</b> (sổ riêng): đi làm ngày lễ → cộng (hệ số) ngày, vd. ×3 = +3 · xếp PH thì trừ
         </span>
-        <span>Đã xếp AL / PH lấy từ Lịch làm việc · đi làm ngày lễ = có chấm công ngày đó</span>
+        <span>Đã xếp AL / PH lấy từ Lịch làm việc (nghỉ ½ ngày trừ 0,5) · đi làm ngày lễ = có chấm công ngày đó</span>
         <span>Sổ phép bắt đầu từ kỳ 26/12/2026 · số dư ban đầu đã chốt, không sửa được</span>
       </Legend>
       {/* Đã khóa sửa số tồn ban đầu

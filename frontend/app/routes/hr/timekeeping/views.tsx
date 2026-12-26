@@ -417,7 +417,7 @@ export function MonthView({
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-blue-600" />Hôm nay</span>
         <span className="flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-blue-50 ring-2 ring-blue-500" />đã sửa tay (giờ chấm / OT)</span>
         <span>
-          Nhãn trên cùng = ca đã xếp (<b>Thẳng</b> / <b>Gãy</b> / <b>HC</b> / OFF / AL / PH / UP)
+          Nhãn trên cùng = ca đã xếp (<b>Thẳng</b> / <b>Gãy</b> / <b>HC</b> / <b>Chiều</b> / OFF / AL / PH / UP) · <b>½</b> = nghỉ nửa ngày, không tính OT
         </span>
         <span className="text-slate-400">Bấm giờ để sửa giờ / OT · bấm chỗ trống hoặc nhãn ca để xếp ca</span>
       </Legend>
