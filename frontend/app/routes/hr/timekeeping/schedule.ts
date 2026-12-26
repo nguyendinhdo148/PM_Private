@@ -82,7 +82,8 @@ export const HALF_OFF: Record<HalfOff, string> = { END: "Đầu giờ làm, cu�
 export const HALF_OFFS = ["END", "START"] as const;
 /** Gạch chéo ô nghỉ ½ ngày, từ góc dưới trái lên góc trên phải */
 export const HALF_SLASH = {
-  backgroundImage: "linear-gradient(to bottom right, transparent calc(50% - 0.6px), #c4b8a3 calc(50% - 0.6px), #c4b8a3 calc(50% + 0.6px), transparent calc(50% + 0.6px))",
+  // Dùng % chứ không dùng calc(): html2canvas (Chụp ảnh lịch) không đọc được calc() trong gradient
+  backgroundImage: "linear-gradient(to bottom right, transparent 48.5%, #c4b8a3 48.5%, #c4b8a3 51.5%, transparent 51.5%)",
 };
 /** Tên trạng thái, kèm "½ ngày" và nửa nào nếu nghỉ nửa ngày */
 export const statusLabel = (p: { status: PlanStatus; half?: boolean; halfOff?: HalfOff | null }) =>
