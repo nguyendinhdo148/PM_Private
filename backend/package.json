@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
+    "sync:timekeeping": "node src/scripts/sync-timekeeping.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "author": "",

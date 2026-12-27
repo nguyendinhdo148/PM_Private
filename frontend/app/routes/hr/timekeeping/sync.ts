@@ -1,6 +1,5 @@
 import axios from "axios";
 import { fetchData, postData } from "@/lib/fetch-util";
-import type { Punch } from "./shifts";
 
 export interface TimekeepingStatus {
   punches: number;
@@ -9,84 +8,27 @@ export interface TimekeepingStatus {
   minDate: string | null;
   maxDate: string | null;
   lastSync: { at: string; punchNew: number; byName?: string } | null;
+  /** Chương trình tự đồng bộ (mỗi phút) trên máy có SQL Server: lần kiểm tra gần nhất */
+  autoSync?: { checkedAt: string; error: string } | null;
 }
 
-/** Máy I7 chạy chamcong-web (đọc SQL Server của MITACO). Nhớ theo từng máy. */
-export const AGENT_URL_KEY = "timekeeping-agent-url";
-export const DEFAULT_AGENT_URL = "http://localhost:3000";
-export const getAgentUrl = () =>
-  (typeof window !== "undefined" && localStorage.getItem(AGENT_URL_KEY)) || DEFAULT_AGENT_URL;
-
-type ExportedPunch = Omit<Punch, "tenNhanVien">;
-interface ExportResult {
-  ok: boolean;
-  error?: string;
-  employees: { maChamCong: number; maNhanVien: string; tenNhanVien: string }[];
-  punches: ExportedPunch[];
-}
-
-// Máy chủ nhận tối đa ~100KB mỗi lần gửi
-const BATCH = 300;
-
-export class AgentUnreachableError extends Error {
-  /** Lý do backend không tự đọc được SQL (nếu có) */
-  sqlReason?: string;
-}
+/** Quá chừng này chưa thấy máy có SQL Server báo về → coi như đang tắt */
+const AUTO_ALIVE_MS = 5 * 60 * 1000;
+export const isAutoSyncAlive = (s?: TimekeepingStatus | null) =>
+  Boolean(s?.autoSync && !s.autoSync.error && Date.now() - new Date(s.autoSync.checkedAt).getTime() < AUTO_ALIVE_MS);
 
 /**
- * Đồng bộ: trình duyệt hỏi máy chủ đã có đến lần chấm nào, lấy phần mới từ chamcong-web trên máy I7,
- * rồi gửi lên máy chủ theo từng đợt. Máy chủ chỉ thêm lần chấm mới, không ghi đè.
+ * Đồng bộ máy chấm công.
+ *  - Backend chạy trên máy có SQL Server (local): đọc SQL ngay.
+ *  - Bản chính trên Render không thấy SQL Server (503): máy có SQL tự đẩy dữ liệu lên MongoDB mỗi phút
+ *    (backend: npm run sync:timekeeping), ở đây chỉ kiểm tra máy đó còn chạy không.
  */
-export async function syncFromAgent(agentUrl: string) {
-  const status = await fetchData<TimekeepingStatus>("/timekeeping/status");
-
-  let data: ExportResult;
-  try {
-    const res = await fetch(`${agentUrl.replace(/\/$/, "")}/api/export?afterId=${status.maxSqlId}`);
-    data = await res.json();
-  } catch {
-    throw new AgentUnreachableError(agentUrl);
-  }
-  if (!data.ok) throw new Error(data.error || "chamcong-web báo lỗi khi đọc SQL Server");
-
-  const { employees, punches } = data;
-  let totalNew = 0;
-  const batches = Math.max(1, Math.ceil(punches.length / BATCH));
-  for (let i = 0; i < batches; i++) {
-    const chunk = punches.slice(i * BATCH, (i + 1) * BATCH);
-    const done = i === batches - 1;
-    const r = await postData<{ punchNew: number }>("/timekeeping/import", {
-      employees: i === 0 ? employees : [],
-      punches: chunk,
-      done,
-      // Số lần chấm mới của các đợt trước, để nhật ký ghi tổng cả lượt
-      previousNew: totalNew,
-    });
-    totalNew += r.punchNew;
-  }
-  return { punchNew: totalNew, employees: employees.length };
-}
-
-/**
- * Đồng bộ máy chấm công. Ưu tiên để backend tự đọc SQL Server (khi backend chạy trên máy có SQL,
- * vd. chạy local trên máy I7). Nếu backend không đọc được SQL (vd. bản trên Render) thì dùng chamcong-web.
- */
-export async function syncTimekeeping(agentUrl: string): Promise<{ punchNew: number; source: "sql" | "agent" }> {
-  let sqlReason: string | undefined;
+export async function syncTimekeeping(): Promise<{ source: "sql"; punchNew: number } | { source: "auto"; status: TimekeepingStatus }> {
   try {
     const r = await postData<{ punchNew: number }>("/timekeeping/sync-sql", {});
-    return { punchNew: r.punchNew, source: "sql" };
+    return { source: "sql", punchNew: r.punchNew };
   } catch (error) {
-    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-    // 503: backend không đọc được SQL; 404: backend bản cũ chưa có chức năng này
-    if (status !== 503 && status !== 404) throw error;
-    if (axios.isAxiosError(error)) sqlReason = error.response?.data?.message;
+    if (!axios.isAxiosError(error) || error.response?.status !== 503) throw error;
   }
-  try {
-    const r = await syncFromAgent(agentUrl);
-    return { punchNew: r.punchNew, source: "agent" };
-  } catch (error) {
-    if (error instanceof AgentUnreachableError) error.sqlReason = sqlReason;
-    throw error;
-  }
+  return { source: "auto", status: await fetchData<TimekeepingStatus>("/timekeeping/status") };
 }

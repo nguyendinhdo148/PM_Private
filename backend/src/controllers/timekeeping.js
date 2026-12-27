@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
-import { TimeAdjustment, TimeEmployee, TimeHoliday, TimePunch, TimeScheduleDay, TimeSyncLog } from "../models/timekeeping.js";
-import { readMitaco, SqlUnavailableError } from "../libs/mitaco-sql.js";
+import { TimeAdjustment, TimeEmployee, TimeHoliday, TimePunch, TimeScheduleDay, TimeSyncLog, TimeSyncState } from "../models/timekeeping.js";
+import { SqlUnavailableError } from "../libs/mitaco-sql.js";
+import { syncMitaco } from "../libs/timekeeping-sync.js";
 
 const handleError = (res, error) => {
   console.error("Timekeeping error:", error);
@@ -9,13 +10,14 @@ const handleError = (res, error) => {
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// Trạng thái dữ liệu: số bản ghi, ID lớn nhất (để máy I7 chỉ gửi phần mới), lần đồng bộ gần nhất
+// Trạng thái dữ liệu: số bản ghi, ID lớn nhất, lần đồng bộ gần nhất
 export const getStatus = async (req, res) => {
   try {
-    const [punches, employees, last, range] = await Promise.all([
+    const [punches, employees, last, auto, range] = await Promise.all([
       TimePunch.countDocuments(),
       TimeEmployee.countDocuments(),
       TimeSyncLog.findOne().sort({ createdAt: -1 }).lean(),
+      TimeSyncState.findById("mitaco").lean(),
       TimePunch.aggregate([{ $group: { _id: null, min: { $min: "$gioCham" }, max: { $max: "$gioCham" }, maxSqlId: { $max: "$sqlId" } } }]),
     ]);
     const r = range[0];
@@ -26,6 +28,8 @@ export const getStatus = async (req, res) => {
       minDate: r ? r.min.toISOString().slice(0, 10) : null,
       maxDate: r ? r.max.toISOString().slice(0, 10) : null,
       lastSync: last ? { at: last.createdAt, punchNew: last.punchNew, byName: last.by?.name } : null,
+      // Chương trình tự đồng bộ trên máy có SQL Server (src/scripts/sync-timekeeping.js)
+      autoSync: auto?.checkedAt ? { checkedAt: auto.checkedAt, error: auto.error || "" } : null,
     });
   } catch (error) {
     handleError(res, error);
@@ -95,78 +99,12 @@ export const getPunches = async (req, res) => {
   }
 };
 
-// Ghi nhân viên (cập nhật tên) và lần chấm (chỉ THÊM mới, không ghi đè lần chấm đã có). Trả về số lần chấm mới.
-async function saveBatch(employees = [], punches = []) {
-  if (employees.length) {
-    await TimeEmployee.bulkWrite(
-      employees.map((e) => ({
-        updateOne: {
-          filter: { _id: e.maChamCong },
-          update: { $set: { maNhanVien: e.maNhanVien ?? "", tenNhanVien: e.tenNhanVien ?? "" } },
-          upsert: true,
-        },
-      })),
-    );
-  }
-  if (!punches.length) return 0;
-  const r = await TimePunch.bulkWrite(
-    punches.map((p) => ({
-      updateOne: {
-        filter: { _id: `sql:${p.id}` },
-        update: {
-          $setOnInsert: {
-            sqlId: p.id,
-            maChamCong: p.maChamCong,
-            gioCham: new Date(p.gioCham),
-            kieuCham: p.kieuCham ?? "",
-            nguonCham: p.nguonCham ?? "",
-            tenMay: p.tenMay ?? "",
-          },
-        },
-        upsert: true,
-      },
-    })),
-    { ordered: false },
-  );
-  return r.upsertedCount;
-}
-
-async function writeLog(user, punchNew) {
-  await TimeSyncLog.create({
-    punchNew,
-    punchTotal: await TimePunch.countDocuments(),
-    employeeCount: await TimeEmployee.countDocuments(),
-    by: { id: user._id, name: user.name },
-  });
-}
-
 // Backend tự đọc SQL Server (khi chạy trên máy có SQL). Chỉ lấy lần chấm có ID lớn hơn ID đã có.
 export const syncFromSql = async (req, res) => {
   try {
-    const [r] = await TimePunch.aggregate([{ $group: { _id: null, maxSqlId: { $max: "$sqlId" } } }]);
-    const afterId = r?.maxSqlId ?? 0;
-    const { employees, punches } = await readMitaco(afterId);
-
-    let punchNew = await saveBatch(employees, []);
-    for (let i = 0; i < punches.length; i += 1000) punchNew += await saveBatch([], punches.slice(i, i + 1000));
-
-    await writeLog(req.user, punchNew);
-    res.json({ ok: true, source: "sql", punchNew, read: punches.length, employees: employees.length });
+    res.json({ ok: true, ...(await syncMitaco(req.user)) });
   } catch (error) {
     if (error instanceof SqlUnavailableError) return res.status(503).json({ code: "SQL_UNAVAILABLE", message: error.message });
-    handleError(res, error);
-  }
-};
-
-// Nhận dữ liệu máy I7 gửi lên (qua chamcong-web), dùng khi backend không đọc được SQL (vd. bản trên Render).
-export const importData = async (req, res) => {
-  try {
-    const { employees = [], punches = [], done = true } = req.body;
-    const punchNew = await saveBatch(employees, punches);
-    // Gửi nhiều đợt: chỉ ghi nhật ký ở đợt cuối, cộng cả số mới của các đợt trước
-    if (done) await writeLog(req.user, (req.body.previousNew ?? 0) + punchNew);
-    res.json({ ok: true, punchNew });
-  } catch (error) {
     handleError(res, error);
   }
 };

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-// Dữ liệu chấm công lấy từ máy chấm công MITACO (SQL Server trên máy I7, qua chamcong-web).
+// Dữ liệu chấm công lấy từ máy chấm công MITACO (SQL Server trên máy I7, qua src/scripts/sync-timekeeping.js).
 // Giờ lưu theo "giờ đồng hồ" của máy chấm công, ghi như UTC (22:05 tại quán = 22:05Z), không đổi múi giờ.
 
 // Mỗi lần chấm: _id = "sql:<ID>" để đồng bộ lại không bị trùng
@@ -55,6 +55,9 @@ const timeSyncLogSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+// Chương trình tự đồng bộ còn chạy không: _id = "mitaco", cập nhật mỗi phút
+const timeSyncStateSchema = new mongoose.Schema({ _id: { type: String }, checkedAt: { type: Date }, error: { type: String, default: "" } });
 
 // Sửa tay trên hệ thống (không đụng SQL của máy chấm công), luôn có lý do và người sửa:
 //  - type "punch": bổ sung lần chấm bị thiếu (quên chấm giờ vào / giờ ra), gioCham theo giờ máy chấm công
@@ -119,3 +122,4 @@ export const TimeScheduleDay = mongoose.model("TimeScheduleDay", timeScheduleDay
 export const TimeAdjustment = mongoose.model("TimeAdjustment", timeAdjustmentSchema);
 export const TimeEmployee = mongoose.model("TimeEmployee", timeEmployeeSchema);
 export const TimeSyncLog = mongoose.model("TimeSyncLog", timeSyncLogSchema);
+export const TimeSyncState = mongoose.model("TimeSyncState", timeSyncStateSchema);

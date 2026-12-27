@@ -15,7 +15,6 @@ import {
   getPunches,
   getSchedule,
   getStatus,
-  importData,
   setSchedule,
   syncFromSql,
   updateEmployee,
@@ -23,7 +22,6 @@ import {
 
 const router = express.Router();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const text = z.string().max(200).nullable().optional();
 
 router.use(authMiddleware);
 router.get("/status", getStatus);
@@ -110,32 +108,4 @@ router.post(
   createAdjustment,
 );
 router.delete("/adjustments/:id", validateRequest({ query: z.object({ reason: z.string().max(500).optional() }) }), deleteAdjustment);
-router.post(
-  "/import",
-  validateRequest({
-    body: z.object({
-      employees: z
-        .array(z.object({ maChamCong: z.number().int(), maNhanVien: text, tenNhanVien: text }))
-        .max(5000)
-        .optional(),
-      punches: z
-        .array(
-          z.object({
-            id: z.number().int(),
-            maChamCong: z.number().int(),
-            gioCham: z.string().datetime(),
-            kieuCham: text,
-            nguonCham: text,
-            tenMay: text,
-          }),
-        )
-        .max(1000)
-        .optional(),
-      done: z.boolean().optional(),
-      previousNew: z.number().int().min(0).optional(),
-    }),
-  }),
-  importData,
-);
-
 export default router;

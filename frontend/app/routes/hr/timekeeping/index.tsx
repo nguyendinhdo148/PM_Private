@@ -24,7 +24,7 @@ import {
   type Punch,
   type Shift,
 } from "./shifts";
-import { AgentUnreachableError, getAgentUrl, syncTimekeeping, type TimekeepingStatus } from "./sync";
+import { isAutoSyncAlive, syncTimekeeping, type TimekeepingStatus } from "./sync";
 import { DayView, LogView, MonthView, OtView } from "./views";
 import { ScheduleView } from "./schedule-view";
 import { LeaveView, type Holiday } from "./leave-view";
@@ -89,7 +89,6 @@ export default function TimekeepingPage() {
       localStorage.setItem("tk-show-top", String(!v));
       return !v;
     });
-  const agentUrl = getAgentUrl();
   const [syncing, setSyncing] = useState(false);
   /** Ca đang sửa: nhớ theo nhân viên + ngày + lần chấm, để dữ liệu tải lại vẫn tìm lại được */
   const [editing, setEditing] = useState<{ ma: number; day: string; id: Punch["id"] } | null>(null);
@@ -97,6 +96,7 @@ export default function TimekeepingPage() {
   const status = useQuery({
     queryKey: ["timekeeping-status"],
     queryFn: () => fetchData<TimekeepingStatus>("/timekeeping/status"),
+    refetchInterval: 60_000,
   });
 
   const sd = Math.min(28, Math.max(1, startDay || 1));
@@ -263,24 +263,32 @@ export default function TimekeepingPage() {
   const handleSync = async () => {
     setSyncing(true);
     try {
-      const r = await syncTimekeeping(agentUrl);
-      toast.success(r.punchNew ? `Đã đồng bộ ${r.punchNew} lần chấm mới.` : "Không có lần chấm mới.");
+      const r = await syncTimekeeping();
+      if (r.source === "sql") {
+        toast.success(r.punchNew ? `Đã đồng bộ ${r.punchNew} lần chấm mới.` : "Không có lần chấm mới.");
+      } else if (isAutoSyncAlive(r.status)) {
+        toast.success("Dữ liệu đã mới nhất", { description: `Máy chấm công tự đồng bộ mỗi phút · kiểm tra lần cuối ${timeAgo(r.status.autoSync!.checkedAt)}` });
+      } else {
+        const auto = r.status.autoSync;
+        toast.error("Máy có SQL Server chưa đồng bộ", {
+          description: `${auto ? `Lần cuối ${timeAgo(auto.checkedAt)}${auto.error ? ` · ${auto.error}` : ""}. ` : ""}Kiểm tra máy đó có đang bật và có mạng không.`,
+          duration: 10000,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["timekeeping-status"] });
       queryClient.invalidateQueries({ queryKey: ["timekeeping-punches"] });
     } catch (error) {
-      if (error instanceof AgentUnreachableError) {
-        toast.error("Không đọc được dữ liệu máy chấm công", {
-          description: `${error.sqlReason ? `${error.sqlReason} ` : ""}Chạy hệ thống (backend) trên máy có SQL Server của máy chấm công, hoặc bật chamcong-web (${agentUrl}).`,
-          duration: 10000,
-        });
-      } else {
-        toast.error(error instanceof Error ? `Đồng bộ lỗi: ${error.message}` : "Đồng bộ lỗi, vui lòng thử lại.");
-      }
+      toast.error(error instanceof Error ? `Đồng bộ lỗi: ${error.message}` : "Đồng bộ lỗi, vui lòng thử lại.");
     }
     setSyncing(false);
   };
 
   const last = status.data?.lastSync;
+  // Máy có SQL vừa đẩy lần chấm mới lên → tải lại bảng
+  const lastAt = last?.at;
+  useEffect(() => {
+    if (lastAt) queryClient.invalidateQueries({ queryKey: ["timekeeping-punches"] });
+  }, [lastAt, queryClient]);
 
   return (
     <div className="space-y-3">
@@ -457,6 +465,7 @@ export default function TimekeepingPage() {
           <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
             Dữ liệu máy chấm công MITACO
             {last && ` · đồng bộ lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}`}
+            {isAutoSyncAlive(status.data) && " · đang tự đồng bộ mỗi phút"}
           </p>
         <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:grid-cols-5 xl:grid-cols-9">
           <Stat label="Nhân viên" value={monthEmp.length} />
@@ -491,7 +500,7 @@ export default function TimekeepingPage() {
           <div className="px-6 py-16 text-center text-sm text-slate-500">
             <CloudDownload className="mx-auto mb-3 size-8 text-slate-300" />
             <p className="font-medium text-slate-700">Chưa có dữ liệu chấm công trên hệ thống.</p>
-            <p className="mt-1">Mở trang này trên máy I7 (đang chạy chamcong-web) rồi bấm "Đồng bộ máy chấm công".</p>
+            <p className="mt-1">Bật máy có SQL Server của máy chấm công, dữ liệu sẽ tự lên sau khoảng 1 phút.</p>
           </div>
         ) : view === "month" ? (
           <MonthView emp={monthEmp} from={from} to={to} onEdit={openEdit} deptOfMa={deptOfMa} overrides={overrides} empByMa={empByMa} holidays={holidays} ledger={ledger} />
