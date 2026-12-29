@@ -117,6 +117,11 @@ export function CellPicker({ emp, date, plan, rect, onClose }: { emp: TimeEmploy
           <p className="text-xs text-slate-500">
             {dow(date)} {fmtDate(date)}
           </p>
+          {plan?.byName && (
+            <p className="text-xs text-slate-500">
+              {plan.byName} xếp{plan.at && ` lúc ${new Date(plan.at).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}`}
+            </p>
+          )}
         </div>
         <button type="button" onClick={onClose} className="rounded p-0.5 text-slate-400 hover:bg-slate-100" aria-label="Đóng">
           <X className="size-4" />

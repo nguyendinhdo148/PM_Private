@@ -8,6 +8,7 @@ import {
   createAdjustment,
   deleteAdjustment,
   deleteHoliday,
+  getHistory,
   getHolidays,
   getLeave,
   setEmployeeOrder,
@@ -101,6 +102,8 @@ router.get(
 
 // Sửa tay (bổ sung giờ chấm thiếu, điều chỉnh OT): bắt buộc có lý do
 router.get("/adjustments", validateRequest({ query: z.object({ from: day, to: day }) }), getAdjustments);
+// Lịch sử thao tác (tab Báo cáo)
+router.get("/history", can("hr.time.report"), validateRequest({ query: z.object({ from: day, to: day }) }), getHistory);
 router.post(
   "/adjustments",
   canAdjust,

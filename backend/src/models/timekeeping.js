@@ -116,6 +116,24 @@ const timeHolidaySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// Lưu vết mọi thao tác trên trang Quản lý Chấm công: ai làm, lúc nào (createdAt), trước → sau. Chỉ thêm, không sửa / xóa.
+// Riêng sửa giờ / OT nằm ở TimeAdjustment, đồng bộ nằm ở TimeSyncLog (đã có sẵn người làm và thời gian).
+const timeAuditSchema = new mongoose.Schema(
+  {
+    kind: { type: String, enum: ["schedule", "holiday", "department", "position", "onLeave", "order"], required: true },
+    maChamCong: { type: Number, default: null },
+    // Ngày công / ngày lễ bị tác động
+    date: { type: String, default: null },
+    before: { type: mongoose.Schema.Types.Mixed, default: null },
+    after: { type: mongoose.Schema.Types.Mixed, default: null },
+    by: { id: mongoose.Schema.Types.ObjectId, name: String },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } },
+);
+timeAuditSchema.index({ date: 1 });
+timeAuditSchema.index({ createdAt: 1 });
+
+export const TimeAudit = mongoose.model("TimeAudit", timeAuditSchema);
 export const TimeHoliday = mongoose.model("TimeHoliday", timeHolidaySchema);
 export const TimePunch = mongoose.model("TimePunch", timePunchSchema);
 export const TimeScheduleDay = mongoose.model("TimeScheduleDay", timeScheduleDaySchema);

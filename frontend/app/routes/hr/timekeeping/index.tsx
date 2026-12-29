@@ -239,6 +239,8 @@ export default function TimekeepingPage() {
           ? `${shifts.length} ca · ${shifts.filter((s) => s.missing).length} ca thiếu chấm`
           : `${logPunches.length} lần chấm`;
 
+  // Chỉ máy local mới đọc được SQL Server của máy chấm công → bản chính ẩn nút Đồng bộ
+  const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
   const handleSync = async () => {
     setSyncing(true);
     try {
@@ -361,6 +363,9 @@ export default function TimekeepingPage() {
             onClick={() => {
               status.refetch();
               punchesQuery.refetch();
+              queryClient.invalidateQueries({ queryKey: ["timekeeping-adjust"] });
+              queryClient.invalidateQueries({ queryKey: ["timekeeping-schedule"] });
+              queryClient.invalidateQueries({ queryKey: ["timekeeping-history"] });
             }}
             disabled={punchesQuery.isFetching}
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-slate-700 shadow-sm 2xl:px-4 transition hover:bg-slate-50 disabled:opacity-50"
@@ -368,20 +373,22 @@ export default function TimekeepingPage() {
             <RefreshCw className={cn("h-4 w-4", punchesQuery.isFetching && "animate-spin")} />
             <span className="hidden 2xl:inline">Làm mới</span>
           </button>
-          <button
-            type="button"
-            onClick={handleSync}
-            disabled={syncing}
-            title={`Đồng bộ máy chấm công MITACO${last ? ` · lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}` : ""}`}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-sm 2xl:px-4 font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
-          >
-            {syncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
-            {syncing ? "Đang đồng bộ..." : (
-              <>
-                <span className="hidden 2xl:inline">Đồng bộ</span>
-              </>
-            )}
-          </button>
+          {isLocal && (
+            <button
+              type="button"
+              onClick={handleSync}
+              disabled={syncing}
+              title={`Đồng bộ máy chấm công MITACO${last ? ` · lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}` : ""}`}
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-sm 2xl:px-4 font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
+            >
+              {syncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CloudDownload className="h-4 w-4" />}
+              {syncing ? "Đang đồng bộ..." : (
+                <>
+                  <span className="hidden 2xl:inline">Đồng bộ</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -455,11 +462,13 @@ export default function TimekeepingPage() {
         ) : view === "report" ? (
           <ReportView
             emp={monthEmp}
+            employees={filteredEmployees}
             days={days}
             overrides={overrides}
             deptOfMa={deptOfMa}
             ledger={ledger}
             carryLoading={otCarry.loading}
+            loading={[punchesQuery, adjustQuery, scheduleQuery, employeesQuery].some((x) => !x.data || x.isPlaceholderData)}
             periodLabel={periodName}
           />
         ) : view === "day" ? (

@@ -4,8 +4,10 @@ import { toast } from "sonner";
 import { ChartEmpty, SoftBarChart, SoftMeter } from "@/components/ui/soft-charts";
 import { cn } from "@/lib/utils";
 import { dow, fmtDate, fmtMin, fmtNeg, todayKey, type EmployeeSummary } from "./shifts";
-import { DEPT_ORDER, DEPT_STYLE, LEAVE_STATUSES, STATUS, type ScheduleDay } from "./schedule";
+import { DEPT_ORDER, DEPT_STYLE, LEAVE_STATUSES, STATUS, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
 import { ledgerRow, type OtLedger } from "./ot-carry";
+import { exportReport } from "./report-excel";
+import { HistorySection, useHistory } from "./report-history";
 import { Who } from "./views";
 
 // Báo cáo thống kê của kỳ đang xem. Mọi số lấy từ cùng dữ liệu với Bảng công tháng (đã lọc phòng ban / tìm kiếm).
@@ -13,7 +15,7 @@ import { Who } from "./views";
 //  - Đi trễ / về sớm: theo ca đã xếp hoặc tự nhận, từ 1 phút trở lên; không xét ngày nghỉ, nghỉ ½ ngày, ca thiếu chấm.
 //  - Ngày nghỉ: theo lịch đã xếp của cả kỳ (giống tab Phép), nghỉ ½ ngày = 0,5.
 
-interface Sums {
+export interface Sums {
   /** Ngày công */
   days: number;
   /** Ca đủ vào/ra */
@@ -27,6 +29,8 @@ interface Sums {
   miss: number;
   plus: number;
   minus: number;
+  /** Số lần sửa tay đang áp dụng */
+  edits: number;
   /** Trong +OT: phần làm ngày OFF / AL / PH */
   offOt: number;
   /** Số ngày nghỉ theo loại */
@@ -35,7 +39,7 @@ interface Sums {
   ABSENT: number;
   HOLIDAY: number;
 }
-interface Row extends Sums {
+export interface Row extends Sums {
   ma: number;
   ten: string;
   dept: string;
@@ -44,9 +48,9 @@ interface Row extends Sums {
   end: number | null;
 }
 
-const ZERO: Sums = { days: 0, ca: 0, mins: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, miss: 0, plus: 0, minus: 0, offOt: 0, OFF: 0, P: 0, ABSENT: 0, HOLIDAY: 0 };
+const ZERO: Sums = { days: 0, ca: 0, mins: 0, late: 0, lateMin: 0, early: 0, earlyMin: 0, absent: 0, miss: 0, plus: 0, minus: 0, edits: 0, offOt: 0, OFF: 0, P: 0, ABSENT: 0, HOLIDAY: 0 };
 const KEYS = Object.keys(ZERO) as (keyof Sums)[];
-const sum = (rows: Sums[]) => rows.reduce<Sums>((a, r) => Object.fromEntries(KEYS.map((k) => [k, a[k] + r[k]])) as unknown as Sums, ZERO);
+export const sum = (rows: Sums[]) => rows.reduce<Sums>((a, r) => Object.fromEntries(KEYS.map((k) => [k, a[k] + r[k]])) as unknown as Sums, ZERO);
 
 const num = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const avg = (s: Sums) => (s.ca ? s.mins / s.ca : 0);
@@ -81,6 +85,7 @@ const COLS: Col[] = [
   { key: "minus", label: "−OT", title: "Tổng −OT", value: (r) => r.minus, text: fmtNeg, tone: (v) => signTone(-v) },
   { key: "clear", label: "Clear OT", title: "+OT − (−OT)", value: (r) => r.clear, text: (v) => fmtMin(v, true), tone: signTone },
   { key: "end", label: "Tồn OT", title: "Tồn OT cuối kỳ", value: (r) => r.end ?? 0, text: (v, r) => (r.end === null ? "–" : fmtMin(v, true)), tone: signTone },
+  { key: "edits", label: "Sửa tay", title: "Số lần sửa giờ, bổ sung giờ, điều chỉnh OT đang áp dụng (chi tiết ở Lịch sử thao tác)", value: (r) => r.edits, text: count },
   ...LEAVE_STATUSES.map((s) => ({ key: s, label: STATUS[s].short, title: `${STATUS[s].label} (ngày, theo lịch đã xếp)`, value: (r: Row) => r[s], text: count })),
 ];
 
@@ -98,30 +103,45 @@ const Stat = ({ label, value, sub, tone }: { label: string; value: string; sub?:
 
 export function ReportView({
   emp,
+  employees,
   days,
   overrides,
   deptOfMa,
   ledger,
   carryLoading,
+  loading,
   periodLabel,
 }: {
   emp: EmployeeSummary[];
+  /** Nhân viên khớp bộ lọc, kể cả người tạm nghỉ đang ẩn */
+  employees: TimeEmployeeInfo[];
   days: string[];
   overrides: Map<string, ScheduleDay>;
   deptOfMa: (ma: number) => string;
   ledger: OtLedger | null;
   carryLoading: boolean;
+  /** Đang tải số liệu của kỳ vừa chọn */
+  loading: boolean;
   periodLabel: string;
 }) {
   const [metric, setMetric] = useState<Metric>("people");
   const [sort, setSort] = useState<{ key: string; desc: boolean } | null>(null);
   const [exporting, setExporting] = useState(false);
 
+  const from = days[0];
+  const to = days[days.length - 1];
+  const history = useHistory(from, to, emp, employees);
+  const { edits } = history;
+  // Chỉ cho xuất khi đủ số liệu của đúng kỳ này, vì file dùng để ký
+  const ready = !loading && !carryLoading && history.ready;
+
   const { rows, daily } = useMemo(() => {
+    const editCount = new Map<number, number>();
+    for (const x of edits) if (!x.removed) editCount.set(x.maChamCong, (editCount.get(x.maChamCong) ?? 0) + 1);
     const today = todayKey();
     const byDay = new Map(days.filter((d) => d <= today).map((d) => [d, { people: 0, hours: 0, late: 0, absent: 0 }]));
     const list = emp.map((e): Row => {
-      const r: Sums = { ...ZERO, ca: e.ca, mins: e.mins, absent: e.absent.length, miss: e.miss, plus: e.plus, minus: e.minus, offOt: e.off };
+      const r: Sums = { ...ZERO, ca: e.ca, mins: e.mins, absent: e.absent.length, miss: e.miss, plus: e.plus, minus: e.minus, edits: editCount.get(e.ma) ?? 0, offOt: e.off };
       for (const d of new Set(e.shifts.map((s) => s.day))) {
         const o = overrides.get(`${e.ma}:${d}`);
         r.days += o && o.status !== "WORK" && o.half ? 0.5 : 1;
@@ -154,7 +174,7 @@ export function ReportView({
       return { ...r, ma: e.ma, ten: e.ten, dept: deptOfMa(e.ma), clear, end: ledgerRow(ledger, e.ma, clear)?.end ?? null };
     });
     return { rows: list, daily: [...byDay] };
-  }, [emp, days, overrides, deptOfMa, ledger]);
+  }, [emp, days, overrides, deptOfMa, ledger, edits]);
 
   const total = useMemo(() => sum(rows), [rows]);
   const carryEnd = ledger ? rows.reduce((a, r) => a + (r.end ?? 0), 0) : null;
@@ -179,47 +199,8 @@ export function ReportView({
   const exportExcel = async () => {
     setExporting(true);
     try {
-      const { default: ExcelJS } = await import("exceljs");
-      const wb = new ExcelJS.Workbook();
-      const h = (mins: number) => Math.round((mins / 60) * 100) / 100;
-      const add = (name: string, first: string[], widths: number[], heads: string[], body: (string | number | null)[][]) => {
-        const ws = wb.addWorksheet(name, { views: [{ state: "frozen", xSplit: first.length, ySplit: 3 }] });
-        ws.addRow([`Báo cáo chấm công · ${periodLabel}`]).font = { bold: true, size: 14 };
-        ws.addRow([]);
-        const head = ws.addRow([...first, ...heads]);
-        head.font = { bold: true };
-        head.alignment = { wrapText: true, vertical: "middle", horizontal: "center" };
-        head.eachCell((c) => {
-          c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDE7DA" } };
-        });
-        for (const r of body) ws.addRow(r);
-        ws.columns.forEach((c, i) => {
-          c.width = widths[i] ?? 12;
-        });
-      };
-      const heads = [
-        "Ngày công", "Ca đủ vào/ra", "Giờ làm (giờ)", "Đi trễ (lượt)", "Đi trễ (phút)", "Về sớm (lượt)", "Về sớm (phút)", "Vắng (ngày)", "Thiếu chấm (ca)",
-        "+OT (giờ)", "−OT (giờ)", "Clear OT (giờ)", "OT ngày OFF (giờ)", ...LEAVE_STATUSES.map((s) => `${STATUS[s].label} (ngày)`),
-      ];
-      const cells = (r: Sums) => [
-        r.days, r.ca, h(r.mins), r.late, Math.round(r.lateMin), r.early, Math.round(r.earlyMin), r.absent, r.miss,
-        h(r.plus), h(r.minus), h(r.plus - r.minus), h(r.offOt), ...LEAVE_STATUSES.map((s) => r[s]),
-      ];
-      add("Nhân viên", ["Mã", "Họ tên", "Phòng ban"], [8, 28, 14], [...heads, "Tồn OT cuối kỳ (giờ)"], [
-        ...sorted.map((r) => [r.ma, r.ten, r.dept, ...cells(r), r.end === null ? null : h(r.end)]),
-        ["", "Tổng", "", ...cells(total), carryEnd === null ? null : h(carryEnd)],
-      ]);
-      add("Phòng ban", ["Phòng ban", "Nhân viên"], [16, 12], heads, [
-        ...byDept.map((d) => [d.dept, d.people, ...cells(d)]),
-        ["Tổng", rows.length, ...cells(total)],
-      ]);
-      for (const ws of wb.worksheets) if (ws.lastRow) ws.lastRow.font = { bold: true };
-      const url = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `bao-cao-cham-cong-${days[0]}_${days[days.length - 1]}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      // Biểu mẫu xếp theo phòng ban, không theo cột đang bấm xếp
+      await exportReport({ rows, edits, log: history.log, from, to, periodLabel });
     } catch (error) {
       console.error(error);
       toast.error("Không xuất được Excel, thử lại.");
@@ -341,10 +322,11 @@ export function ReportView({
           <button
             type="button"
             onClick={exportExcel}
-            disabled={exporting}
+            disabled={exporting || !ready}
+            title="Gồm biểu mẫu in A4 có chỗ ký tên, số liệu chi tiết và lịch sử thao tác"
             className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
           >
-            <FileSpreadsheet className="size-4" /> {exporting ? "Đang xuất…" : "Xuất Excel"}
+            <FileSpreadsheet className="size-4" /> {exporting ? "Đang xuất…" : ready ? "Xuất Excel" : history.error ? "Chưa tải được lịch sử sửa" : "Đang tải…"}
           </button>
         </div>
         <div className="max-h-[70dvh] overflow-auto">
@@ -385,6 +367,8 @@ export function ReportView({
           </table>
         </div>
       </section>
+
+      <HistorySection key={from} history={history} />
       <p className="px-1 text-xs text-slate-500">
         {periodLabel} ({fmtDate(days[0])} {dow(days[0])} – {fmtDate(days[days.length - 1])} {dow(days[days.length - 1])}). Đi trễ, về sớm tính từ 1 phút theo ca đã xếp; ngày chưa xếp thì theo ca tự nhận.
       </p>

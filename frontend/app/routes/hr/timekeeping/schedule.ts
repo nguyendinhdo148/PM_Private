@@ -120,6 +120,8 @@ export interface ScheduleDay {
   shiftTime: string | null;
   note: string;
   byName: string;
+  /** Lần sửa gần nhất */
+  at?: string;
 }
 
 export interface Plan {
@@ -130,6 +132,9 @@ export interface Plan {
   /** Mã ca hoặc "HH:mm-HH:mm" */
   shiftTime: string | null;
   note?: string;
+  /** Ai xếp / sửa lần cuối, lúc nào */
+  byName?: string;
+  at?: string;
   /** Chưa xếp lịch, hệ thống tự nhận ca theo giờ vào (chỉ để tính OT) */
   auto: boolean;
 }
@@ -142,7 +147,7 @@ export const deptOf = (e?: TimeEmployeeInfo): string => ((DEPARTMENTS as readonl
 export function scheduledPlan(ma: number, date: string, overrides: Map<string, ScheduleDay>): Plan | null {
   const o = overrides.get(`${ma}:${date}`);
   const half = o ? o.status !== "WORK" && Boolean(o.half) : false;
-  return o ? { status: o.status, half, halfOff: half ? (o.halfOff ?? null) : null, shiftTime: o.shiftTime, note: o.note, auto: false } : null;
+  return o ? { status: o.status, half, halfOff: half ? (o.halfOff ?? null) : null, shiftTime: o.shiftTime, note: o.note, byName: o.byName, at: o.at, auto: false } : null;
 }
 
 /** Lịch để tính OT: đã xếp, hoặc tự nhận theo giờ vào thực tế (inHm) nếu chưa xếp */

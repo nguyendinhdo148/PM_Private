@@ -1,11 +1,21 @@
 import mongoose from "mongoose";
-import { TimeAdjustment, TimeEmployee, TimeHoliday, TimePunch, TimeScheduleDay, TimeSyncLog, TimeSyncState } from "../models/timekeeping.js";
+import { TimeAdjustment, TimeAudit, TimeEmployee, TimeHoliday, TimePunch, TimeScheduleDay, TimeSyncLog, TimeSyncState } from "../models/timekeeping.js";
 import { SqlUnavailableError } from "../libs/mitaco-sql.js";
 import { syncMitaco } from "../libs/timekeeping-sync.js";
 
 const handleError = (res, error) => {
   console.error("Timekeeping error:", error);
   res.status(500).json({ message: "Lỗi hệ thống" });
+};
+
+const actor = (req) => ({ id: req.user._id, name: req.user.name });
+const scheduleState = (d) => (d ? { status: d.status, half: Boolean(d.half), halfOff: d.halfOff ?? null, shiftTime: d.shiftTime ?? null, note: d.note ?? "" } : null);
+const holidayState = (h) => (h ? { name: h.name ?? "", multiplier: h.multiplier } : null);
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Lưu vết các thay đổi (bỏ qua chỗ không đổi gì) */
+const audit = async (req, changes) => {
+  const docs = changes.filter((c) => !same(c.before, c.after)).map((c) => ({ ...c, by: actor(req) }));
+  if (docs.length) await TimeAudit.insertMany(docs);
 };
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -138,6 +148,68 @@ export const getAdjustments = async (req, res) => {
   }
 };
 
+/**
+ * Lịch sử thao tác của kỳ from → to:
+ *  - edits: sửa giờ, bổ sung giờ, điều chỉnh OT (kể cả lần đã sửa lại / xóa); giờ trước 6h sáng tính cho hôm trước
+ *  - audits: xếp / sửa / xóa lịch và ngày lễ có ngày trong kỳ; đổi phòng ban, tạm nghỉ, thứ tự, đồng bộ làm trong kỳ
+ */
+export const getHistory = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const start = new Date(`${from}T06:00:00Z`);
+    const end = new Date(`${to}T06:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 1);
+    // Thời điểm thao tác là giờ thật → tính theo ngày Việt Nam
+    const done = { $gte: new Date(`${from}T00:00:00+07:00`), $lte: new Date(`${to}T23:59:59.999+07:00`) };
+    const [edits, audits, schedule, holidays, syncs] = await Promise.all([
+      TimeAdjustment.find({
+        $or: [
+          { type: "punch", gioCham: { $gte: start, $lt: end } },
+          { type: "ot", day: { $gte: from, $lte: to } },
+        ],
+      })
+        .sort({ createdAt: -1 })
+        .lean(),
+      TimeAudit.find({ $or: [{ date: { $gte: from, $lte: to } }, { date: null, createdAt: done }] }).sort({ createdAt: 1 }).lean(),
+      TimeScheduleDay.find({ date: { $gte: from, $lte: to } }).lean(),
+      TimeHoliday.find({ date: { $gte: from, $lte: to } }).lean(),
+      // Bỏ các lần máy tự đồng bộ (không có người làm)
+      TimeSyncLog.find({ createdAt: done, "by.id": { $exists: true } }).lean(),
+    ]);
+
+    const row = (id, kind, x) => ({ id, kind, maChamCong: x.maChamCong ?? null, date: x.date ?? null, before: x.before, after: x.after, byName: x.by?.name ?? "", at: x.at });
+    const out = audits.map((a) => row(String(a._id), a.kind, { ...a, at: a.createdAt }));
+    // Lịch / ngày lễ nhập trước khi có lưu vết: chỉ còn người sửa cuối, không biết trước đó là gì (before không có)
+    const traced = new Set(audits.filter((a) => a.date).map((a) => `${a.kind}|${a.maChamCong ?? ""}|${a.date}`));
+    const legacy = (kind, list, state) => {
+      for (const d of list)
+        if (!traced.has(`${kind}|${d.maChamCong ?? ""}|${d.date}`)) out.push(row(String(d._id), kind, { ...d, before: undefined, after: state(d), at: d.updatedAt }));
+    };
+    legacy("schedule", schedule, scheduleState);
+    legacy("holiday", holidays, holidayState);
+    for (const s of syncs) out.push(row(String(s._id), "sync", { before: null, after: { punchNew: s.punchNew ?? 0 }, by: s.by, at: s.createdAt }));
+
+    res.json({
+      edits: edits.map((a) => ({
+        id: String(a._id),
+        type: a.type,
+        maChamCong: a.maChamCong,
+        day: a.type === "ot" ? a.day : new Date(a.gioCham.getTime() - 6 * 3600000).toISOString().slice(0, 10),
+        gioCham: a.gioCham?.toISOString() ?? null,
+        original: a.originalGioCham?.toISOString() ?? null,
+        minutes: a.minutes ?? null,
+        reason: a.reason,
+        byName: a.by?.name ?? "",
+        at: a.createdAt,
+        removed: a.deletedAt ? { at: a.deletedAt, byName: a.deletedBy?.name ?? "", reason: a.deleteReason ?? "" } : null,
+      })),
+      audits: out,
+    });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
 export const createAdjustment = async (req, res) => {
   try {
     const { type, maChamCong, gioCham, day, minutes, reason, replaces } = req.body;
@@ -239,7 +311,13 @@ export const getEmployees = async (req, res) => {
 
 export const setEmployeeOrder = async (req, res) => {
   try {
-    await TimeEmployee.bulkWrite(req.body.ids.map((_id, i) => ({ updateOne: { filter: { _id }, update: { $set: { sortOrder: i } } } })));
+    const { ids } = req.body;
+    const old = await TimeEmployee.find({ _id: { $in: ids } }, { sortOrder: 1, department: 1 }).lean();
+    const rank = (e) => e.sortOrder ?? Number.MAX_SAFE_INTEGER;
+    old.sort((a, b) => rank(a) - rank(b) || a._id - b._id);
+    await TimeEmployee.bulkWrite(ids.map((_id, i) => ({ updateOne: { filter: { _id }, update: { $set: { sortOrder: i } } } })));
+    const department = old[0]?.department ?? "";
+    await audit(req, [{ kind: "order", before: { department, ids: old.map((e) => e._id) }, after: { department, ids } }]);
     res.json({ ok: true });
   } catch (error) {
     handleError(res, error);
@@ -252,8 +330,16 @@ export const updateEmployee = async (req, res) => {
     for (const k of ["department", "position", "onLeave"] /* leaveOpening: đã khóa */) if (req.body[k] !== undefined) set[k] = req.body[k];
     // Sang phòng khác: xếp cuối phòng mới, không giữ vị trí của phòng cũ
     if (set.department !== undefined) set.sortOrder = null;
-    const e = await TimeEmployee.findByIdAndUpdate(Number(req.params.ma), { $set: set }, { new: true, runValidators: true }).lean();
-    if (!e) return res.status(404).json({ message: "Không tìm thấy nhân viên" });
+    const old = await TimeEmployee.findByIdAndUpdate(Number(req.params.ma), { $set: set }, { new: false, runValidators: true }).lean();
+    if (!old) return res.status(404).json({ message: "Không tìm thấy nhân viên" });
+    const leave = (v) => (v?.since ? { since: v.since, note: v.note ?? "" } : null);
+    const state = { department: (v) => v || "", position: (v) => v || "", onLeave: leave };
+    await audit(
+      req,
+      Object.keys(state)
+        .filter((k) => k in set)
+        .map((k) => ({ kind: k, maChamCong: old._id, before: state[k](old[k]), after: state[k](set[k]) })),
+    );
     res.json({ ok: true });
   } catch (error) {
     handleError(res, error);
@@ -265,7 +351,7 @@ export const getSchedule = async (req, res) => {
   try {
     const { from, to } = req.query;
     const days = await TimeScheduleDay.find({ date: { $gte: from, $lte: to } }).lean();
-    res.json(days.map((d) => ({ maChamCong: d.maChamCong, date: d.date, status: d.status, half: Boolean(d.half), halfOff: d.halfOff ?? null, shiftTime: d.shiftTime, note: d.note, byName: d.by?.name ?? "" })));
+    res.json(days.map((d) => ({ maChamCong: d.maChamCong, date: d.date, status: d.status, half: Boolean(d.half), halfOff: d.halfOff ?? null, shiftTime: d.shiftTime, note: d.note, byName: d.by?.name ?? "", at: d.updatedAt })));
   } catch (error) {
     handleError(res, error);
   }
@@ -275,28 +361,50 @@ export const getSchedule = async (req, res) => {
 export const setSchedule = async (req, res) => {
   try {
     const { items, reset, status, half, halfOff, shiftTime, note = "" } = req.body;
+    const olds = await TimeScheduleDay.find({ $or: items.map((i) => ({ maChamCong: i.maChamCong, date: i.date })) }).lean();
+    const oldOf = new Map(olds.map((d) => [`${d.maChamCong}|${d.date}`, d]));
+    // Ô xếp trước khi có lưu vết: ghi lại lần xếp đó (người + lúc sửa cuối) trước khi bị thay
+    const traced = new Set(
+      (await TimeAudit.find({ kind: "schedule", $or: items.map((i) => ({ maChamCong: i.maChamCong, date: i.date })) }, { maChamCong: 1, date: 1 }).lean()).map(
+        (x) => `${x.maChamCong}|${x.date}`,
+      ),
+    );
+    const track = async (after) => {
+      const changed = items
+        .map((i) => ({ kind: "schedule", maChamCong: i.maChamCong, date: i.date, before: scheduleState(oldOf.get(`${i.maChamCong}|${i.date}`)), after }))
+        .filter((x) => !same(x.before, x.after));
+      const first = changed.map((x) => oldOf.get(`${x.maChamCong}|${x.date}`)).filter((d) => d && !traced.has(`${d.maChamCong}|${d.date}`));
+      if (first.length)
+        await TimeAudit.insertMany(
+          first.map((d) => ({ kind: "schedule", maChamCong: d.maChamCong, date: d.date, before: { unknown: true }, after: scheduleState(d), by: d.by, createdAt: d.updatedAt })),
+        );
+      await audit(req, changed);
+    };
     if (reset) {
       await TimeScheduleDay.deleteMany({ $or: items.map((i) => ({ maChamCong: i.maChamCong, date: i.date })) });
+      await track(null);
       return res.json({ ok: true });
     }
+    const next = scheduleState({
+      status,
+      half: status !== "WORK" && Boolean(half),
+      halfOff: status !== "WORK" && half ? halfOff || null : null,
+      shiftTime: status === "WORK" ? shiftTime || null : null,
+      note,
+    });
+    // Bấm lại đúng lịch cũ thì không đổi người / giờ sửa
+    const writes = items.filter((i) => !same(scheduleState(oldOf.get(`${i.maChamCong}|${i.date}`)), next));
+    if (!writes.length) return res.json({ ok: true });
     await TimeScheduleDay.bulkWrite(
-      items.map((i) => ({
+      writes.map((i) => ({
         updateOne: {
           filter: { maChamCong: i.maChamCong, date: i.date },
-          update: {
-            $set: {
-              status,
-              half: status !== "WORK" && Boolean(half),
-              halfOff: status !== "WORK" && half ? halfOff || null : null,
-              shiftTime: status === "WORK" ? shiftTime || null : null,
-              note,
-              by: { id: req.user._id, name: req.user.name },
-            },
-          },
+          update: { $set: { ...next, by: actor(req) } },
           upsert: true,
         },
       })),
     );
+    await track(next);
     res.json({ ok: true });
   } catch (error) {
     handleError(res, error);
@@ -340,7 +448,8 @@ export const getHolidays = async (req, res) => {
 export const setHoliday = async (req, res) => {
   try {
     const { date, name = "", multiplier } = req.body;
-    await TimeHoliday.updateOne({ date }, { $set: { name, multiplier, by: { id: req.user._id, name: req.user.name } } }, { upsert: true, runValidators: true });
+    const old = await TimeHoliday.findOneAndUpdate({ date }, { $set: { name, multiplier, by: actor(req) } }, { upsert: true, runValidators: true, new: false }).lean();
+    await audit(req, [{ kind: "holiday", date, before: holidayState(old), after: { name: name ?? old?.name ?? "", multiplier } }]);
     res.json({ ok: true });
   } catch (error) {
     handleError(res, error);
@@ -349,8 +458,9 @@ export const setHoliday = async (req, res) => {
 
 export const deleteHoliday = async (req, res) => {
   try {
-    const r = await TimeHoliday.deleteOne({ date: req.params.date });
-    if (!r.deletedCount) return res.status(404).json({ message: "Không có ngày lễ này" });
+    const old = await TimeHoliday.findOneAndDelete({ date: req.params.date }).lean();
+    if (!old) return res.status(404).json({ message: "Không có ngày lễ này" });
+    await audit(req, [{ kind: "holiday", date: old.date, before: holidayState(old), after: null }]);
     res.json({ ok: true });
   } catch (error) {
     handleError(res, error);
