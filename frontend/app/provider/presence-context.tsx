@@ -16,7 +16,7 @@ export interface PresenceUser {
 }
 
 interface PresenceContextValue {
-  /** Kết nối dùng chung của khung trang (trò bắn tàu cũng dùng) */
+  /** Kết nối dùng chung của khung trang */
   socket: Socket | null;
   users: PresenceUser[];
   /** Người khác (không gồm mình), đang online xếp trước, rồi theo lần cuối hoạt động */

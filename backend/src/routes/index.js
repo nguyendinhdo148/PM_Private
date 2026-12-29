@@ -25,7 +25,6 @@ import bottleKeepRoutes from "./bottleKeep.js";
 import aiRoutes from "./ai-routes.js";
 import employeeRoutes from "./employee.js";
 import timekeepingRoutes from "./timekeeping.js";
-import cowRoutes from "./cow.js";
 import accessRoutes from "./access.js";
 import auth from "../middleware/auth-middleware.js";
 import { can, canReadWrite } from "../middleware/access-middleware.js";
@@ -65,7 +64,6 @@ router.use("/set-menus", auth, can("kitchen"), setMenuRoutes);
 router.use("/kitchen-tickets", auth, can("kitchen"), kitchenTicketRoutes);
 // Chấm công (dữ liệu máy chấm công MITACO)
 router.use("/timekeeping", auth, can("hr.home", ...TIME_KEYS), timekeepingRoutes);
-router.use("/cows", cowRoutes);
 
 // Hoa hồng rượu
 router.use("/wine-commission", auth, canReadWrite(["wine", "dashboard"], ["wine"]), wineCommissionRoutes);

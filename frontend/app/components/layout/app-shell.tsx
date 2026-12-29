@@ -4,9 +4,6 @@ import { cn } from "@/lib/utils";
 import { ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { BallToy } from "./ball-toy";
-import { Battleship } from "./battleship";
-import { FarmLauncher } from "./farm";
 import { HeaderActions } from "./header-actions";
 import { isNavItemActive, type NavGroup } from "./nav-items";
 import { QuickSearch } from "./quick-search";
@@ -236,10 +233,6 @@ export const AppShell = ({ groups: allGroups, children, classicContent = false, 
           <div className={cn("h-full", classicContent && "px-3 py-4 sm:px-6 sm:py-5")}>{children}</div>
         </div>
       </main>
-
-      <BallToy />
-      <Battleship />
-      <FarmLauncher />
     </div>
   );
 };

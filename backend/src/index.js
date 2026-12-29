@@ -11,8 +11,6 @@ import path from "path";
 import connectDB from "./utils/db.js";
 import routes from "./routes/index.js";
 import { registerPresence } from "./libs/presence.js";
-import { registerBattleship } from "./libs/battleship.js";
-import { registerBarn } from "./controllers/cow.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -86,12 +84,6 @@ io.on("connection", (socket) => {
 
   // Trạng thái hoạt động (online / lastSeen)
   registerPresence(io, socket);
-
-  // Trò bắn tàu 2 người
-  registerBattleship(io, socket);
-
-  // Trò nuôi bò: ai đang ghé chuồng nào
-  registerBarn(io, socket);
 
   socket.on("join-conversation", (conversationId) => {
     socket.join(`conversation:${conversationId}`);

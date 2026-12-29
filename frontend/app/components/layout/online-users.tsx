@@ -1,10 +1,7 @@
 import { usePresence, type PresenceUser } from "@/provider/presence-context";
-import { openBattleship } from "./battleship/rules";
-import { openFarm } from "./farm";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 
@@ -64,14 +61,6 @@ export const OnlineUsers = () => {
         </p>
         {!u.online && <p className="truncate text-xs text-slate-400">{statusText(u._id)}</p>}
       </div>
-      {u.online && (
-        <DropdownMenuItem
-          onSelect={() => openBattleship(u._id)}
-          className="shrink-0 cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold text-blue-700"
-        >
-          Rủ bắn tàu
-        </DropdownMenuItem>
-      )}
     </div>
   );
 
@@ -128,14 +117,6 @@ export const OnlineUsers = () => {
               {offline.map((u) => <Row key={u._id} u={u} />)}
             </>
           )}
-        </div>
-        <div className="grid grid-cols-2 gap-1 border-t border-slate-100 p-2">
-          <DropdownMenuItem onSelect={openFarm} className="cursor-pointer justify-center py-2 text-xs font-semibold text-blue-700">
-            Nuôi bò
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => openBattleship()} className="cursor-pointer justify-center py-2 text-xs font-semibold text-blue-700">
-            Bắn tàu với máy
-          </DropdownMenuItem>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>
