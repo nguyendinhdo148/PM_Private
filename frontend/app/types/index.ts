@@ -6,7 +6,7 @@ export interface User {
   isEmailVerified: boolean;
   updatedAt: Date;
   profilePicture: string;
-  role: "user" | "cashier" | "bar" | "admin";
+  role: "user" | "foh" | "boh" | "admin" | "cashier" | "bar";
 }
 
 export interface Workspace {

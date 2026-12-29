@@ -14,7 +14,7 @@ import {
   Volume2,
   X,
 } from "lucide-react";
-import { useAuth } from "@/provider/auth-context";
+import { useAccess } from "@/hooks/use-access";
 import { fetchData, postData } from "@/lib/fetch-util";
 
 type Lesson = {
@@ -68,8 +68,7 @@ function getLevelLabel(level?: string) {
 }
 
 export default function ChineseLearning() {
-  const { user } = useAuth();
-  const isCashier = String((user as any)?.role || "").toLowerCase() === "cashier";
+  const canManage = useAccess().can("training.manage");
 
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);
@@ -254,7 +253,7 @@ export default function ChineseLearning() {
               ))}
             </div>
           </div>
-          {isCashier && (
+          {canManage && (
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
@@ -491,7 +490,7 @@ export default function ChineseLearning() {
               ? "Bạn hãy thử từ khóa khác hoặc thay đổi cấp độ lọc."
               : "Khi có bài học được xuất bản, nội dung sẽ xuất hiện tại đây để bạn bắt đầu học."}
           </p>
-          {isCashier && !search && level === "all" && (
+          {canManage && !search && level === "all" && (
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}

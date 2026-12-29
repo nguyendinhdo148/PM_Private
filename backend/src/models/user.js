@@ -15,9 +15,12 @@ const userSchema = new mongoose.Schema(
     profilePicturePublicId: { type: String, select: false },
     role: {
       type: String,
-      enum: ["user", "cashier", "bar", "admin"],
+      // cashier / bar: nhóm cũ, tài khoản chưa được xếp nhóm mới
+      enum: ["user", "foh", "boh", "admin", "cashier", "bar"],
       default: "user",
     },
+    // Quyền riêng của tài khoản; không có = theo nhóm (xem libs/access.js)
+    permissions: { type: [String], default: undefined },
     isEmailVerified: { type: Boolean, default: false },
     lastLogin: { type: Date },
     lastSeen: { type: Date },

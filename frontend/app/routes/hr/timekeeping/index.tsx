@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarCheck, ChevronLeft, ChevronRight, Clock, CloudDownload, RefreshCw, Search } from "lucide-react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Clock, CloudDownload, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useAccess } from "@/hooks/use-access";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
 import { EditShiftDialog } from "./edit-dialog";
@@ -12,8 +13,6 @@ import {
   buildShifts,
   findAbsences,
   fmtDate,
-  fmtMin,
-  fmtNeg,
   monthOfDate,
   periodOf,
   shiftMonth,
@@ -27,12 +26,13 @@ import {
 import { isAutoSyncAlive, syncTimekeeping, type TimekeepingStatus } from "./sync";
 import { DayView, LogView, MonthView, OtView } from "./views";
 import { ScheduleView } from "./schedule-view";
+import { ReportView } from "./report-view";
 import { LeaveView, type Holiday } from "./leave-view";
 import { AwayContext } from "./away-hint";
 import { ledgerRow, useOtCarry } from "./ot-carry";
 import { DEPT_ORDER, DEPT_STYLE, deptOf, NO_DEPT, planForOt, scheduledPlan, type ScheduleDay, type TimeEmployeeInfo } from "./schedule";
 
-type View = "month" | "schedule" | "leave" | "ot" | "day" | "log";
+type View = "month" | "schedule" | "leave" | "ot" | "day" | "log" | "report";
 const VIEWS: [View, string][] = [
   ["month", "Bảng công tháng"],
   ["schedule", "Lịch làm việc"],
@@ -40,19 +40,11 @@ const VIEWS: [View, string][] = [
   ["ot", "OT / Clear OT"],
   ["day", "Giờ vào / ra theo ca"],
   ["log", "Log chấm công"],
+  ["report", "Báo cáo"],
 ];
 
 const FIELD =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
-
-function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
-  return (
-    <div className="min-w-0 border-b border-r border-slate-100 px-3 py-2 sm:px-4">
-      <p className="truncate text-[11px] font-medium text-slate-500 sm:text-xs">{label}</p>
-      <p className={cn("truncate text-base font-bold leading-tight tabular-nums text-slate-900 sm:text-lg", tone)}>{value}</p>
-    </div>
-  );
-}
 
 const NO_ADJUST: OtAdjust[] = [];
 const NO_PUNCH: Punch[] = [];
@@ -65,7 +57,11 @@ const timeAgo = (iso: string) =>
 
 export default function TimekeepingPage() {
   const queryClient = useQueryClient();
-  const [view, setView] = useState<View>("month");
+  // Chỉ hiện tab được cấp quyền
+  const { can } = useAccess();
+  const views = VIEWS.filter(([v]) => can(`hr.time.${v}`));
+  const [pickedView, setView] = useState<View>("month");
+  const view = views.some(([v]) => v === pickedView) ? pickedView : (views[0]?.[0] ?? "month");
   // Cố định (đã bỏ phần Tùy chỉnh): kỳ bắt đầu ngày 26, mốc OT 22:00, ca dài tối đa 16 giờ
   const startDay = 26;
   // Luôn mở ở kỳ công hiện tại (kỳ chứa ngày hôm nay)
@@ -79,16 +75,6 @@ export default function TimekeepingPage() {
   /** Lọc phòng ban, chọn được nhiều phòng; rỗng = tất cả */
   const [pickedDepts, setPickedDepts] = useState<string[]>([]);
   const [showAway, setShowAway] = useState(false);
-  // Số liệu tổng mặc định hiện; bấm "Số liệu" để ẩn / hiện (nhớ lựa chọn)
-  const [showTop, setShowTop] = useState(true);
-  useEffect(() => {
-    setShowTop(localStorage.getItem("tk-show-top") !== "false");
-  }, []);
-  const toggleTop = () =>
-    setShowTop((v) => {
-      localStorage.setItem("tk-show-top", String(!v));
-      return !v;
-    });
   const [syncing, setSyncing] = useState(false);
   /** Ca đang sửa: nhớ theo nhân viên + ngày + lần chấm, để dữ liệu tải lại vẫn tìm lại được */
   const [editing, setEditing] = useState<{ ma: number; day: string; id: Punch["id"] } | null>(null);
@@ -232,13 +218,6 @@ export default function TimekeepingPage() {
     const rankOf = (ma: number) => rank.get(ma) ?? Number.MAX_SAFE_INTEGER;
     return [...emp, ...blank].sort((a, b) => rankOf(a.ma) - rankOf(b.ma) || a.ma - b.ma);
   }, [emp, scheduleEmployees, employees]);
-  // Tồn OT cuối kỳ: tính cho mọi nhân viên, kể cả kỳ mới chưa có lần chấm (tồn chuyển sang từ kỳ trước)
-  const carryEnd = ledger ? monthEmp.reduce((a, e) => a + (ledgerRow(ledger, e.ma, e.plus - e.minus)?.end ?? 0), 0) : null;
-  const totals = emp.reduce(
-    (a, e) => ({ ca: a.ca + e.ca, miss: a.miss + e.miss, mins: a.mins + e.mins, plus: a.plus + e.plus, minus: a.minus + e.minus, off: a.off + e.off }),
-    { ca: 0, miss: 0, mins: 0, plus: 0, minus: 0, off: 0 },
-  );
-  const clear = totals.plus - totals.minus;
   const logPunches = useMemo(
     () => punches.filter((p) => p.gioCham.slice(0, 10) >= from && p.gioCham.slice(0, 10) <= to && inDepts(deptOfMa(p.maChamCong))),
     [punches, from, to, inDepts, deptOfMa],
@@ -254,10 +233,10 @@ export default function TimekeepingPage() {
       ? `${monthEmp.length} nhân viên`
       : view === "schedule" || view === "leave"
         ? `${scheduleEmployees.length} nhân viên`
-      : view === "ot"
+      : view === "ot" || view === "report"
         ? `${monthEmp.length} nhân viên`
         : view === "day"
-          ? `${shifts.length} ca · ${totals.miss} ca thiếu chấm`
+          ? `${shifts.length} ca · ${shifts.filter((s) => s.missing).length} ca thiếu chấm`
           : `${logPunches.length} lần chấm`;
 
   const handleSync = async () => {
@@ -295,7 +274,7 @@ export default function TimekeepingPage() {
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
         <div className="flex w-full overflow-x-auto rounded-lg bg-slate-100 p-1 [scrollbar-width:none] xl:w-auto">
-          {VIEWS.map(([v, label]) => (
+          {views.map(([v, label]) => (
             <button
               key={v}
               type="button"
@@ -376,18 +355,6 @@ export default function TimekeepingPage() {
         <span className="hidden items-center gap-1.5 px-1 text-[13px] font-medium text-slate-500 2xl:flex">
           <Clock className="size-4" /> {info}
         </span>
-        <button
-          type="button"
-          onClick={() => toggleTop()}
-          title={showTop ? "Ẩn số liệu tổng" : "Hiện số liệu tổng (giờ làm, OT, tồn…)"}
-          className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium shadow-sm transition",
-            showTop ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-          )}
-        >
-          <BarChart3 className="h-4 w-4" />
-          <span className="hidden 2xl:inline">Số liệu</span>
-        </button>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <button
             type="button"
@@ -460,33 +427,8 @@ export default function TimekeepingPage() {
         )}
       </div>
 
-      {showTop && (
-        <div className="space-y-1.5">
-          <p className="text-xs text-slate-500 [overflow-wrap:anywhere]">
-            Dữ liệu máy chấm công MITACO
-            {last && ` · đồng bộ lần cuối ${timeAgo(last.at)}${last.byName ? ` (${last.byName})` : ""}`}
-            {isAutoSyncAlive(status.data) && " · đang tự đồng bộ mỗi phút"}
-          </p>
-        <div className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:grid-cols-5 xl:grid-cols-9">
-          <Stat label="Nhân viên" value={monthEmp.length} />
-          <Stat label="Ca đủ vào/ra" value={totals.ca} />
-          <Stat label="Ca thiếu vào / ra" value={totals.miss} tone={totals.miss ? "text-amber-600" : undefined} />
-          <Stat label="Tổng giờ làm" value={fmtMin(totals.mins)} />
-          <Stat label="Tổng +OT" value={fmtMin(totals.plus, true)} tone="text-emerald-700" />
-          <Stat label="Tổng −OT" value={fmtNeg(totals.minus)} tone="text-rose-600" />
-          <Stat label="Clear OT" value={fmtMin(clear, true)} tone={clear < 0 ? "text-rose-600" : "text-emerald-700"} />
-          <Stat
-            label={otCarry.loading ? "Tồn OT cuối kỳ (đang tính…)" : "Tồn OT cuối kỳ"}
-            value={carryEnd === null ? "–" : fmtMin(carryEnd, true)}
-            tone={carryEnd !== null && carryEnd < 0 ? "text-rose-600" : "text-emerald-700"}
-          />
-          <Stat label="OT ngày OFF" value={totals.off ? fmtMin(totals.off, true) : "–"} tone="text-violet-700" />
-        </div>
-        </div>
-      )}
-
       <AwayContext.Provider value={away}>
-      <div className={cn("overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm", punchesQuery.isFetching && "opacity-60 transition-opacity")}>
+      <div className={cn(view !== "report" && "overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm", punchesQuery.isFetching && "opacity-60 transition-opacity")}>
         {!from || !to ? (
           <div className="py-16 text-center text-sm text-slate-500">Đang tải…</div>
         ) : punchesQuery.isError ? (
@@ -510,6 +452,16 @@ export default function TimekeepingPage() {
           <LeaveView month={baseMonth} startDay={sd} employees={scheduleEmployees} />
         ) : view === "ot" ? (
           <OtView emp={monthEmp} otAt={otAt} onEdit={openEdit} ledger={ledger} />
+        ) : view === "report" ? (
+          <ReportView
+            emp={monthEmp}
+            days={days}
+            overrides={overrides}
+            deptOfMa={deptOfMa}
+            ledger={ledger}
+            carryLoading={otCarry.loading}
+            periodLabel={periodName}
+          />
         ) : view === "day" ? (
           <DayView shifts={onlyWarn ? shifts.filter((s) => s.missing) : shifts} onEdit={openEdit} />
         ) : (

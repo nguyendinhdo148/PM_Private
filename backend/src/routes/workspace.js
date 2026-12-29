@@ -4,6 +4,7 @@ import {
   workspaceSchema,
 } from "../libs/validate-schema.js";
 import authMiddleware from "../middleware/auth-middleware.js";
+import { can } from "../middleware/access-middleware.js";
 import {
   createWorkspace,
   getWorkspaceDetails,
@@ -18,13 +19,15 @@ const router = express.Router();
 router.post(
   "/",
   authMiddleware,
+  can("debts"),
   validateRequest({ body: workspaceSchema }),
   createWorkspace,
 );
 
+// Danh sách tháng của chính mình: layout nào cũng tải nên không cần quyền
 router.get("/", authMiddleware, getWorkspaces);
 
-router.get("/:workspaceId", authMiddleware, getWorkspaceDetails);
-router.get("/:workspaceId/projects", authMiddleware, getWorkspaceProjects);
-router.get("/:workspaceId/stats", authMiddleware, getWorkspacesStats);
+router.get("/:workspaceId", authMiddleware, can("debts"), getWorkspaceDetails);
+router.get("/:workspaceId/projects", authMiddleware, can("debts"), getWorkspaceProjects);
+router.get("/:workspaceId/stats", authMiddleware, can("debts"), getWorkspacesStats);
 export default router;

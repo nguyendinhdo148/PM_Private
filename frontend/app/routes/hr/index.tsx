@@ -14,6 +14,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
+import { useAccess } from "@/hooks/use-access";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
 import {
@@ -102,6 +103,7 @@ const Person = ({ ten, ma, right, dept }: { ten: string; ma: number; right?: Rea
 const Empty = ({ children }: { children: ReactNode }) => <p className="py-4 text-center text-sm text-slate-400">{children}</p>;
 
 const HRPage = () => {
+  const canTime = useAccess().canOpen("/hr/attendance");
   const today = todayKey();
   const month = monthOfDate(today, START_DAY);
   const { from, to } = periodOf(month, START_DAY);
@@ -227,7 +229,7 @@ const HRPage = () => {
   const upcoming = (holidaysQ.data ?? []).filter((h) => h.date >= today).slice(0, 4);
 
   const loading = employeesQ.isLoading || punchesQ.isLoading;
-  const link = (label = "Mở bảng chấm công") => (
+  const link = (label = "Mở bảng chấm công") => canTime && (
     <Link to="/hr/attendance" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline">
       {label} <ArrowRight className="size-3.5" />
     </Link>
@@ -242,12 +244,14 @@ const HRPage = () => {
             Hôm nay {dow(today)} {fmtDate(today)} · Kỳ công tháng {month.slice(5)}/{month.slice(0, 4)} ({fmtDate(from)} – {fmtDate(to)})
           </p>
         </div>
+        {canTime && (
         <Link
           to="/hr/attendance"
           className="inline-flex h-9 items-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
         >
           <CalendarCheck className="size-4" /> Quản lý chấm công
         </Link>
+        )}
       </div>
 
       {loading ? (

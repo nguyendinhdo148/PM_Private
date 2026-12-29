@@ -112,5 +112,6 @@ export default [
 
     route("achieved", "routes/dashboard/achieved.tsx"),
     route("settings", "routes/dashboard/settings.tsx"),
+    route("permissions", "routes/dashboard/permissions.tsx"),
   ]),
 ];

@@ -1,4 +1,8 @@
 import { HeaderActions } from "@/components/layout/header-actions";
+import { HR_NAV, MAIN_NAV, type NavGroup } from "@/components/layout/nav-items";
+import { Loader } from "@/components/loader";
+import { useAccess } from "@/hooks/use-access";
+import { useAuth } from "@/provider/auth-context";
 import { fetchData } from "@/lib/fetch-util";
 import {
   ArrowRight,
@@ -7,7 +11,7 @@ import {
   Users,
   GraduationCap,
 } from "lucide-react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 
 export const clientLoader = async () => {
   try {
@@ -19,13 +23,16 @@ export const clientLoader = async () => {
   }
 };
 
+const pages = (nav: NavGroup[]) => nav.filter((g) => !g.profile).flatMap((g) => g.items.map((i) => i.href));
+
+// paths: các trang của hệ thống, vào trang đầu tiên được cấp quyền
 const modules = [
   {
     title: "Hệ thống quản lý",
     description:
       "Quản lý công nợ, doanh thu, tips, hoa hồng rượu, quỹ và các nghiệp vụ vận hành.",
     icon: BarChart3,
-    path: "/dashboard",
+    paths: pages(MAIN_NAV),
     ctaLabel: "Truy cập hệ thống",
   },
   {
@@ -33,7 +40,7 @@ const modules = [
     description:
       "Quản lý phòng ban, hồ sơ nhân sự, hợp đồng và các nghiệp vụ quản lý nhân sự.",
     icon: Users,
-    path: "/hr",
+    paths: pages(HR_NAV),
     ctaLabel: "Truy cập hệ thống",
   },
   {
@@ -41,12 +48,20 @@ const modules = [
     description:
       "Học ngoại ngữ, quản lý bài học, luyện nghe, phát âm và theo dõi tiến độ học tập.",
     icon: GraduationCap,
-    path: "/training",
+    paths: ["/training", "/training/chinese", "/training/english"],
     ctaLabel: "Vào trung tâm đào tạo",
   },
 ];
 
 export default function Portal() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const { canOpen, ready, error, retry } = useAccess();
+  if (!isLoading && !isAuthenticated) return <Navigate to="/sign-in" replace />;
+  const allowed = modules.flatMap((m) => {
+    const path = m.paths.find(canOpen);
+    return path ? [{ ...m, path }] : [];
+  });
+
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 pt-6">
@@ -90,8 +105,21 @@ export default function Portal() {
             </p>
           </div>
 
+          {!ready &&
+            (error ? (
+              <button type="button" onClick={retry} className="soft-raised rounded-3xl p-7 text-sm font-semibold text-slate-700">
+                Không tải được quyền của tài khoản. Bấm để thử lại.
+              </button>
+            ) : (
+              <Loader text="Đang tải..." />
+            ))}
+          {ready && allowed.length === 0 && (
+            <p className="soft-raised rounded-3xl p-7 text-sm leading-6 text-slate-600">
+              Tài khoản của bạn chưa được cấp quyền vào trang nào. Hãy nhờ quản trị viên phân quyền.
+            </p>
+          )}
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {modules.map((module) => {
+            {allowed.map((module) => {
               const Icon = module.icon;
 
               return (

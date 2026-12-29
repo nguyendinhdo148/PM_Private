@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { pinyin as toPinyin } from "pinyin-pro";
 import { fetchData, patchData, postData } from "@/lib/fetch-util";
-import { useAuth } from "@/provider/auth-context";
+import { useAccess } from "@/hooks/use-access";
 // ✅ Đúng - cùng thư mục training
 import QuizCountdown from "./QuizCountdown";
 import type { QuizSubmitPayload } from "./QuizCountdown";
@@ -194,11 +194,7 @@ function getExamplePinyin(
 
 export default function LessonDetail() {
   const { lessonId } = useParams<{ lessonId: string }>();
-  const { user } = useAuth();
-  const role = String((user as any)?.role || "").toLowerCase();
-  const isCashier = role === "cashier";
-  const isAdmin = ["admin", "superadmin"].includes(role);
-  const canPublish = isCashier || isAdmin;
+  const canPublish = useAccess().can("training.manage");
 
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [loading, setLoading] = useState(true);

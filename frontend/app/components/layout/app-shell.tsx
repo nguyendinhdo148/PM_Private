@@ -1,3 +1,4 @@
+import { useAccess } from "@/hooks/use-access";
 import { useChatUnreadCount } from "@/hooks/use-chat";
 import { cn } from "@/lib/utils";
 import { ChevronsLeft, ChevronsRight, Menu, X } from "lucide-react";
@@ -26,9 +27,14 @@ interface AppShellProps {
 }
 
 // Khung của Hệ thống quản lý: dock chia nhóm → menu con → nội dung.
-export const AppShell = ({ groups, children, classicContent = false, collapseKey = STORAGE_KEY, defaultCollapsed = false }: AppShellProps) => {
+export const AppShell = ({ groups: allGroups, children, classicContent = false, collapseKey = STORAGE_KEY, defaultCollapsed = false }: AppShellProps) => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { canOpen } = useAccess();
+  // Chỉ hiện mục được cấp quyền
+  const groups = allGroups
+    .map((g) => ({ ...g, items: g.items.filter((item) => canOpen(item.href)) }))
+    .filter((g) => g.items.length > 0);
   const { totalUnreadCount } = useChatUnreadCount();
 
   const group = groups.find((g) => g.items.some((item) => isNavItemActive(pathname, item))) ?? groups[0];

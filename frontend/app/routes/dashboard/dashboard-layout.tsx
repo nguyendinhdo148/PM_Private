@@ -1,6 +1,8 @@
+import { AccessGate } from "@/components/layout/access-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { MAIN_NAV } from "@/components/layout/nav-items";
 import { fetchData } from "@/lib/fetch-util";
+import { useAccess } from "@/hooks/use-access";
 import { useAuth } from "@/provider/auth-context";
 import { PresenceProvider } from "@/provider/presence-context";
 import { KitchenSavedNotifier } from "./kitchen-ticket/KitchenSavedNotifier";
@@ -20,6 +22,7 @@ export const clientLoader = async () => {
 const DashboardLayout = () => {
   const { pathname } = useLocation();
   const { isAuthenticated, isLoading } = useAuth();
+  const { can } = useAccess();
 
   if (isLoading) {
     return <Loader />;
@@ -30,12 +33,14 @@ const DashboardLayout = () => {
   }
 
   return (
-    <PresenceProvider>
-      <KitchenSavedNotifier />
-      <AppShell groups={MAIN_NAV} classicContent={pathname.startsWith("/daily-report/")}>
-        <Outlet />
-      </AppShell>
-    </PresenceProvider>
+    <AccessGate>
+      <PresenceProvider>
+        {can("kitchen") && <KitchenSavedNotifier />}
+        <AppShell groups={MAIN_NAV} classicContent={pathname.startsWith("/daily-report/")}>
+          <Outlet />
+        </AppShell>
+      </PresenceProvider>
+    </AccessGate>
   );
 };
 

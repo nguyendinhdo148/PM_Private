@@ -15,6 +15,7 @@ const JWT_ERRORS = ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"];
 
 // Bắt buộc đăng nhập
 const authMiddleware = async (req, res, next) => {
+  if (req.user) return next(); // đã xác thực ở routes/index.js
   try {
     const user = await getUserFromRequest(req);
     if (!user) return res.status(401).json({ message: "Unauthorized" });
@@ -31,6 +32,7 @@ const authMiddleware = async (req, res, next) => {
 
 // KHÔNG chặn request: có token hợp lệ thì gắn req.user (để ghi lịch sử "ai sửa"), không thì cho qua.
 export const optionalAuth = async (req, res, next) => {
+  if (req.user) return next();
   try {
     const user = await getUserFromRequest(req, "name email");
     if (user) req.user = user;

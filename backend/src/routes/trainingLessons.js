@@ -1,6 +1,6 @@
 import express from "express";
 import authMiddleware from "../middleware/auth-middleware.js";
-import roleMiddleware from "../middleware/role-middleware.js";
+import { can } from "../middleware/access-middleware.js";
 
 import {
   generateLessonWithAI,
@@ -16,20 +16,21 @@ import {
 } from "../controllers/lesson.js";
 
 const router = express.Router();
+const manage = can("training.manage");
 
-// Tạo bài học bằng AI — chỉ cashier
+// Tạo bài học bằng AI — cần quyền tạo / sửa bài học
 router.post(
   "/generate",
   authMiddleware,
-  roleMiddleware(["cashier"]),
+  manage,
   generateLessonWithAI
 );
 
-// Tạo bài học thủ công — chỉ cashier
+// Tạo bài học thủ công — cần quyền tạo / sửa bài học
 router.post(
   "/manual",
   authMiddleware,
-  roleMiddleware(["cashier"]),
+  manage,
   createLessonManually
 );
 
@@ -40,16 +41,16 @@ router.get("/", authMiddleware, getLessons);
 router.get("/:id", authMiddleware, getLessonById);
 
 // Chỉnh sửa bài học
-router.put("/:id", authMiddleware, updateLesson);
+router.put("/:id", authMiddleware, manage, updateLesson);
 
 // Xuất bản bài học
-router.patch("/:id/publish", authMiddleware, publishLesson);
+router.patch("/:id/publish", authMiddleware, manage, publishLesson);
 
 // Lưu trữ bài học
-router.patch("/:id/archive", authMiddleware, archiveLesson);
+router.patch("/:id/archive", authMiddleware, manage, archiveLesson);
 
 // Xóa bài học
-router.delete("/:id", authMiddleware, deleteLesson);
+router.delete("/:id", authMiddleware, manage, deleteLesson);
 
 // Nộp bài kiểm tra — chấm điểm server-side
 router.post("/:id/quiz/submit", authMiddleware, submitQuiz);  // 👈 THÊM

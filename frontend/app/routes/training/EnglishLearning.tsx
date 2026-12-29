@@ -1,3 +1,4 @@
+import { useAccess } from "@/hooks/use-access";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import {
@@ -127,10 +128,9 @@ function readCurrentUser(): { role: string; userId: string } {
 }
 
 export default function EnglishLearning() {
-  const { role, userId: currentUserId } = useMemo(() => readCurrentUser(), []);
-  const isCashier = role === "cashier";
-  const isAdmin = ["admin", "superadmin"].includes(role);
-  const canGenerate = isCashier || isAdmin;
+  const { userId: currentUserId } = useMemo(() => readCurrentUser(), []);
+  const { can } = useAccess();
+  const canGenerate = can("training.manage");
 
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [loading, setLoading] = useState(true);

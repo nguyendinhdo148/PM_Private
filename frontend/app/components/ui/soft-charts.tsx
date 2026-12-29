@@ -112,7 +112,7 @@ export const SoftBarChart = <T extends ChartDatum>({
           </defs>
           <XAxis dataKey="name" axisLine={false} tickLine={false} tick={AXIS} tickMargin={10} />
           <YAxis
-            width={56} axisLine={false} tickLine={false} tick={AXIS} tickCount={5}
+            width={56} axisLine={false} tickLine={false} tick={AXIS} tickCount={5} allowDecimals={false}
             tickFormatter={axisMoney}
           />
           <Tooltip cursor={false} content={<SoftTooltip format={format} />} />

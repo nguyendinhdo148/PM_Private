@@ -1,3 +1,4 @@
+import { AccessGate } from "@/components/layout/access-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { HR_NAV } from "@/components/layout/nav-items";
 import { fetchData } from "@/lib/fetch-util";
@@ -24,13 +25,15 @@ const HRLayout = () => {
   if (!isAuthenticated) return <Navigate to="/sign-in" replace />;
 
   return (
-    <PresenceProvider>
-      <AppShell groups={HR_NAV} collapseKey="hr-submenu-collapsed" defaultCollapsed>
-        <div className="px-1 py-1 sm:px-2 sm:py-2">
-          <Outlet />
-        </div>
-      </AppShell>
-    </PresenceProvider>
+    <AccessGate>
+      <PresenceProvider>
+        <AppShell groups={HR_NAV} collapseKey="hr-submenu-collapsed" defaultCollapsed>
+          <div className="px-1 py-1 sm:px-2 sm:py-2">
+            <Outlet />
+          </div>
+        </AppShell>
+      </PresenceProvider>
+    </AccessGate>
   );
 };
 

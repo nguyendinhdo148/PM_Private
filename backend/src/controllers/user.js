@@ -1,5 +1,6 @@
 import { User } from "../models/user.js";
 import bcrypt from "bcrypt";
+import { accessOf } from "../libs/access.js";
 import cloudinary from "../libs/cloudinary.js";
 
 const PROFILE_PICTURE_UPLOAD_FOLDER =
@@ -30,9 +31,7 @@ const getUserProfile = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    delete user.password;
-
-    res.status(200).json(user);
+    res.status(200).json({ ...user.toObject(), access: await accessOf(user) });
   } catch (error) {
     console.error("Error fetching user profile:", error);
 

@@ -12,6 +12,7 @@ import {
   MessageCircle,
   ReceiptText,
   Settings,
+  ShieldCheck,
   UserRound,
   Users,
   Wallet,
@@ -42,7 +43,10 @@ const ACCOUNT_GROUP: NavGroup = {
   label: "Tài khoản",
   icon: Settings,
   profile: true,
-  items: [{ title: "Settings", href: "/settings", icon: Settings }],
+  items: [
+    { title: "Settings", href: "/settings", icon: Settings },
+    { title: "Phân quyền", href: "/permissions", icon: ShieldCheck },
+  ],
 };
 
 export const MAIN_NAV: NavGroup[] = [

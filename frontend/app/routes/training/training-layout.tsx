@@ -1,6 +1,8 @@
+import { AccessGate } from "@/components/layout/access-gate";
 import { ClassicHeader, useClassicTheme } from "@/components/layout/classic-header";
 import { fetchData } from "@/lib/fetch-util";
 import { cn } from "@/lib/utils";
+import { useAccess } from "@/hooks/use-access";
 import { useAuth } from "@/provider/auth-context";
 import {
   BookOpen,
@@ -34,6 +36,7 @@ const STORAGE_KEY = "training-sidebar-collapsed";
 const TrainingLayout = () => {
   useClassicTheme();
   const { isAuthenticated, isLoading, user, logout } = useAuth();
+  const { canOpen } = useAccess();
   const [collapsed, setCollapsed] = useState<boolean>(false);
 
   useEffect(() => {
@@ -70,6 +73,7 @@ const TrainingLayout = () => {
   }
 
   return (
+    <AccessGate>
     <div className="flex h-screen w-full overflow-hidden bg-slate-50">
       <aside
         className={cn(
@@ -146,7 +150,7 @@ const TrainingLayout = () => {
         {/* MENU */}
         <nav className="flex-1 overflow-y-auto px-2 py-3">
           <div className="space-y-1">
-            {trainingMenuItems.map((item) => {
+            {trainingMenuItems.filter((item) => canOpen(item.path)).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
@@ -214,6 +218,7 @@ const TrainingLayout = () => {
         </main>
       </div>
     </div>
+    </AccessGate>
   );
 };
 

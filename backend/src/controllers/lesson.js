@@ -11,7 +11,6 @@ const VALID_LEVELS = ["beginner", "elementary", "intermediate", "advanced"];
 const getUserId = (req) => req.user?._id || req.user?.id || req.id;
 const getRole = (req) => String(req.user?.role || "").toLowerCase();
 const isAdmin = (req) => ["admin", "superadmin"].includes(getRole(req));
-const isCashier = (req) => getRole(req) === "cashier";
 const validId = (id) => mongoose.Types.ObjectId.isValid(id);
 
 const sendError = (res, error, message) => {
@@ -309,13 +308,9 @@ const normalizeLessonContent = (lessonData) => {
   return { vocabulary, examples, grammar, dialogues, quiz };
 };
 
-// Chỉ cho phép cashier tạo bài học bằng AI.
+// Tạo bài học bằng AI (quyền training.manage kiểm tra ở route).
 export const generateLessonWithAI = async (req, res) => {
   try {
-    if (!isCashier(req)) {
-      return res.status(403).json({ success: false, message: "Chỉ cashier được tạo bài học bằng AI." });
-    }
-
     const {
       topic,
       language = "zh-CN",
@@ -570,10 +565,6 @@ export const generateLessonWithAI = async (req, res) => {
 // Tạo bài học thủ công
 export const createLessonManually = async (req, res) => {
   try {
-    if (!isCashier(req)) {
-      return res.status(403).json({ success: false, message: "Chỉ cashier được tạo bài học." });
-    }
-
     const body = req.body || {};
     const {
       title,

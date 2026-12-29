@@ -1,6 +1,7 @@
 import { useAuth } from "@/provider/auth-context";
+import { useAccess } from "@/hooks/use-access";
 import { useUserProfileQuery } from "@/hooks/use-User";
-import { ChevronDown, DoorOpen, UserRound, LogOut } from "lucide-react";
+import { ChevronDown, DoorOpen, UserRound, LogOut, ShieldCheck } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +19,7 @@ import { OnlineUsers } from "./online-users";
 export const HeaderActions = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const { isAdmin } = useAccess();
   const { data: profile } = useUserProfileQuery() as { data?: any };
   const currentUser = profile || user;
 
@@ -64,6 +66,12 @@ export const HeaderActions = () => {
             <UserRound className="mr-2 size-4" />
             My Account
           </DropdownMenuItem>
+          {isAdmin && (
+            <DropdownMenuItem onClick={() => navigate("/permissions")} className="cursor-pointer">
+              <ShieldCheck className="mr-2 size-4" />
+              Phân quyền
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={logout} className="cursor-pointer text-red-600 focus:bg-red-50 focus:text-red-600">
             <LogOut className="mr-2 size-4" />
             Logout
